@@ -209,7 +209,7 @@ class WilsonSimulation:
         from ..wilson_intensities.refac_rsp_eval.grid import Box
 
         # FIXME: Using a trivial lineshape parameter for testing
-        lineshape_param = 4.0
+        lineshape_param = 24.0
 
         rsp_results = {}
 
@@ -412,3 +412,10 @@ class WilsonSimulation:
                                           self.integration_style)
 
         return int_results
+
+    def present_results(self):
+        """
+        Lightweight method to present some of the key results.
+        """
+
+        pass

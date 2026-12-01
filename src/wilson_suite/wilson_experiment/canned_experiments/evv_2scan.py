@@ -64,12 +64,12 @@ def evv_2scan_one_magn():
 
     # Push one carrier freq
     scan_obj_a = ScanObject('pulse', 'cf', id=1, coeff=-1.0)
-    scan_range_a = [10.0 * i for i in range(80)]
+    scan_range_a = [10.0 * i for i in range(40)]
     scan_a = SpecScan(scan_objs=(scan_obj_a,), range=scan_range_a)
 
     # Push another carrier freq
     scan_obj_b = ScanObject('pulse', 'cf', id=2, coeff=1.0)
-    scan_range_b = [10.0 * i for i in range(80)]
+    scan_range_b = [10.0 * i for i in range(40)]
     scan_b = SpecScan(scan_objs=(scan_obj_b,), range=scan_range_b)
 
     return VibExperiment(field=field_evv,
