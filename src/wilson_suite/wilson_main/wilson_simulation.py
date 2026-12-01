@@ -45,9 +45,25 @@ class WilsonSimulation:
 
     Creates these derived attributes:
 
-    int_ranges: Dictionary: Keys are tuples of (order, compounding pattern, magnitude condition,
+    int_ranges_coll: Dictionary: Keys are "ocmpi" tuples of (order, compounding pattern, magnitude condition,
     macroscopic polarization and interaction sequence), values are frequency ranges for each variable
     that cover all integrations over all scan points
+
+    int_ranges_scan: Nested dictionary over scan points and ocmpi indices: As int_ranges_coll but individualized
+    over ocmpi cases
+
+    pulse_banks_scan: Dictionary over scan points: Bank of pulses for each scan point
+
+    rsp_results: Indexed by ocmpi: Response functions evaluated at relevant (pulse support) ranges with
+    integration_resolution granularity
+
+    TODO: Could be yielded as EvalRspResult attribute?
+    rsp_maxes: max(abs) for each rsp result
+
+    rsp_skip_ranges: {ocmpi: {rank: set(skip elements)}} dictionary of elements of each rank of each response function
+    deemed small enough to skip during integration
+
+    int_results: SpectralIntegration instance: Results from pulse integration
     """
 
     core: SimulationCore
@@ -62,6 +78,8 @@ class WilsonSimulation:
     integration_resolution: int | float
     integration_style: str = 'auto'
     n_dev_w_int: float | int = 5.0
+
+    # This dynamic range is w.r.t. amplitudes and can roughly be considered as sqrt(resulting dynrange w.r.t. intensities)
     integration_skip_rsp_dynrange = 30
 
     def __post_init__(self):
@@ -73,7 +91,7 @@ class WilsonSimulation:
         # magnitude condition, macroscopic polarization and interaction sequence)
         # int_ranges_coll are collective (union) over all scan points and are for response function evaluation
         # int_ranges_scan are individual to each scan point and are for integration
-        self.int_ranges_coll, self.int_ranges_scan, self.pulse_banks_scan = self.__get_integration_ranges()
+        self.int_ranges_coll, self.int_ranges_scan, self.pulse_banks_scan = self.__get_integration_ranges_and_pulse_banks()
 
         # Call evaluator and get/organize return class instances
         self.rsp_results, self.rsp_maxes = self.__get_response_function_elements()
@@ -81,14 +99,16 @@ class WilsonSimulation:
         # Evaluate response result and characterize/categorize zero intervals
         self.rsp_skip_ranges = self.__find_rsp_skip_ranges()
 
-        print('skip ranges', self.rsp_skip_ranges)
-
         # Integrator run; get main return data and diagnostics
         self.int_results = self.__get_integrated_results()
 
-    def __get_integration_ranges(self):
+    def __get_integration_ranges_and_pulse_banks(self):
         """
         Integrator "dry-run": Get integration ranges for each integration task and collective integration ranges
+
+        # TODO: Consider possibly reorganizing these results but decent as is
+
+        returns: int_ranges_coll, int_ranges_scan, pulse_banks_scan
         """
 
         from wilson_suite.wilson_utils.unit_convertor import per_cm_x_fs
@@ -97,15 +117,15 @@ class WilsonSimulation:
         int_ranges_scan = {}
         pulse_banks_scan = {}
 
-        # Scan elements
+        # Analyze for each scan element
         for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
             # NOTE: There should be optimization opportunities here if needed: Currently, this code
             # constructs integration ranges scan point by scan point which will usually be quite suboptimal;
             # however, analyzing the actual scans offers a chance to recognize invariance or recognize some
-            # ranges more directly
+            # ranges more directly. Consider also that the integration (and possibly rsp fn evaluation for larger systems)
+            # itself is likiely to be the costlier anyway.
 
             int_ranges_scan[scan_elem] = {}
-
             pulse_banks_scan[scan_elem] = self.core.experiment.field_analyses[scan_elem].all_valid_pulses
 
             int_sequences = self.core.experiment.field_analyses[scan_elem].int_sequences_by_order_comp_magn_pol
@@ -165,6 +185,7 @@ class WilsonSimulation:
 
                     curr_freq_ranges = []
 
+                    # Snap snap
                     for p in curr_freq_ranges_raw:
 
                         curr_freq_ranges.append(
@@ -200,6 +221,12 @@ class WilsonSimulation:
     def __get_response_function_elements(self):
         """
         Evaluate all response function elements that will be used in the integration
+
+        Returns:
+
+        rsp_results: Response results indexed by ocmpi element
+
+        rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
 
         from ..wilson_utils.common_labels import cap_alpha_labels
@@ -209,13 +236,14 @@ class WilsonSimulation:
         from ..wilson_intensities.refac_rsp_eval.grid import Box
 
         # FIXME: Using a trivial lineshape parameter for testing
-        lineshape_param = 24.0
+        # TODO: Make this be passed to WilsonSimulation with a default
+        lineshape_param = 10.0
 
         rsp_results = {}
 
         rsp_maxes = {}
 
-        # Translate term to axis variables
+        # For each ocmpi index:
         for ocmpi in self.int_ranges_coll:
 
             terms_axis_vars = []
@@ -229,6 +257,8 @@ class WilsonSimulation:
 
             ax_comb_ref = []
 
+            # Determine axis translation, window boxes, points per axis
+            # TODO: window_box_dict and points_per_axis: Change to new evaluator arg structure
             for ax in range(len(ocmpi[1]) - 1):
 
                 ax_comb_ref.append(cap_alpha_labels[ax])
@@ -243,11 +273,11 @@ class WilsonSimulation:
 
                 acc += ocmpi[1][ax]
 
-            print('points per axis', points_per_axis)
-
+            # Translate terms to axis form
             for t in self.core.terms_by_order_comp_magn[(ocmpi[0], ocmpi[1], ocmpi[2])].terms:
                 terms_axis_vars.append(simple_term_axis_translation(t, axis_translation))
 
+            # Evaluate the response function's terms
             term_eval_result = evaluate_response_terms(terms_axis_vars,
                                                         molsys_data=self.system_data,
                                                         states_choice=self.states_choice,
@@ -255,6 +285,7 @@ class WilsonSimulation:
                                                         lineshape_param=lineshape_param
                                                        )
 
+            # Evaluate on grid
             rsp_result = spectrum_on_grid(term_eval_result,
                                           window_box=Box(window_box_dict),
                                           n_points_per_axis=points_per_axis,
@@ -263,21 +294,33 @@ class WilsonSimulation:
                                             )
                                           )
 
-            rsp_results[ocmpi] = rsp_result
 
+            # Register results and max
+            rsp_results[ocmpi] = rsp_result
             rsp_maxes[ocmpi] = np.amax(np.abs(rsp_result.amplitude))
 
         return rsp_results, rsp_maxes
 
     def __find_rsp_skip_ranges(self):
+        """
+        By a threshold parameter deriving from integration_skip_rsp_dynrange, determine elements of each
+        rank of each response function falling beneath (and thuse considered skippable during integration)
 
+        TODO: Can make "conditional" skip as "skip these for rank 1, but for each passing element for rank 1, skip
+         these for rank 2", and so on: Might fit better with the integration recursion's use of this and sparsify
+         the integration further
+
+        TODO: Can rename to skip elements? Will wait until first pass at nesting
+        Returns: skip_ranges: {ocmpi: {rsp fn rank: set(skippable elements}}
+        """
+
+        # Global maximum of response functions and resulting threshold based on dynamic range parameter
         global_max = np.amax(np.array([self.rsp_maxes[i] for i in self.rsp_maxes]))
         global_thres = global_max/self.integration_skip_rsp_dynrange
 
-
         skip_ranges = {}
 
-        # TODO: For now hardcoded 1D, 2D, 3D cases, can extend if ever needed
+        # NOTE: For now hardcoded 1D, 2D, 3D cases, can extend if ever needed
         for ocmpi in self.rsp_results:
 
             rsp_abs = np.abs(self.rsp_results[ocmpi].amplitude)
@@ -289,31 +332,25 @@ class WilsonSimulation:
                 skip_ranges[ocmpi][0] = set()
 
                 for i in range(rsp_abs.shape[0]):
-
                     if rsp_abs[i] > global_thres:
                         continue
-
                     skip_ranges[ocmpi][0].add(i)
 
             elif len(rsp_abs.shape) == 2:
 
                 skip_ranges[ocmpi][0] = set()
 
-                print(rsp_abs.shape)
-
                 for i in range(rsp_abs.shape[0]):
 
                     skip_candidate = True
 
                     for j in range(rsp_abs.shape[1]):
-
                         if rsp_abs[i, j] > global_thres:
                             skip_candidate = False
                             break
 
                     if skip_candidate:
                         skip_ranges[ocmpi][0].add(i)
-
 
                 skip_ranges[ocmpi][1] = set()
 
@@ -322,7 +359,6 @@ class WilsonSimulation:
                     skip_candidate = True
 
                     for j in range(rsp_abs.shape[0]):
-
                         if rsp_abs[j, i] > global_thres:
                             skip_candidate = False
                             break
@@ -339,9 +375,7 @@ class WilsonSimulation:
                     skip_candidate = True
 
                     for j in range(rsp_abs.shape[1]):
-
                         for k in range(rsp_abs.shape[2]):
-
                             if rsp_abs[i, j, k] > global_thres:
                                 skip_candidate = False
                                 break
@@ -359,9 +393,7 @@ class WilsonSimulation:
                     skip_candidate = True
 
                     for j in range(rsp_abs.shape[0]):
-
                         for k in range(rsp_abs.shape[2]):
-
                             if rsp_abs[j, i, k] > global_thres:
                                 skip_candidate = False
                                 break
@@ -379,9 +411,7 @@ class WilsonSimulation:
                     skip_candidate = True
 
                     for j in range(rsp_abs.shape[0]):
-
                         for k in range(rsp_abs.shape[1]):
-
                             if rsp_abs[j, k, i] > global_thres:
                                 skip_candidate = False
                                 break
@@ -399,8 +429,12 @@ class WilsonSimulation:
         return skip_ranges
 
 
-
     def __get_integrated_results(self):
+        """
+        Get integration results as SpectralIntegration instance
+
+        returns: int_results: SpectralIntegration instance with the integration results
+        """
 
         int_results = SpectralIntegration(self.core.experiment.detector,
                                           self.int_ranges_coll,
