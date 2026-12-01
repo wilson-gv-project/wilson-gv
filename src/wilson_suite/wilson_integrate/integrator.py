@@ -402,7 +402,9 @@ class SpectralIntegration:
         self.int_strategy = self.__get_int_strategy()
 
         # Get integration results
-        self.int_results = self.__integrate_all_tasks()
+        self.amplitudes_freq, self.intensities_freq,
+        self.amplitudes_time, self.intensities_time,
+        self.integrated_intensities_time = self.__integrate_all_tasks()
 
 
     def __get_int_strategy(self):
@@ -514,8 +516,8 @@ class SpectralIntegration:
             sumfreq_points = [round(sumfreq_range[0]/self.resolution), round(sumfreq_range[1]/self.resolution)]
 
             # Main integration calls, initialize result holders
-            int_results = {}
-            int_results_sum = {}
+            amplitude_results_freq_ocmpi = {}
+            amplitude_results_freq = {}
 
             # FIXME: To be rmvd once this ad hoc plotting moved to WilsonSimulation plotting functionality
             pltd_rsp = False
@@ -528,8 +530,8 @@ class SpectralIntegration:
                 print('Scan element:', scan_elem)
 
                 # Individual scan element result holders
-                int_results_sum[scan_elem] = np.zeros((sumfreq_points[1] - sumfreq_points[0] + 1,), dtype=complex)
-                int_results[scan_elem] = {}
+                amplitude_results_freq[scan_elem] = np.zeros((sumfreq_points[1] - sumfreq_points[0] + 1,), dtype=complex)
+                amplitude_results_freq_ocmpi[scan_elem] = {}
 
                 # For each ocmpi index at this scan point
                 for ocmpi in self.int_ranges_scan[scan_elem]:
@@ -564,7 +566,7 @@ class SpectralIntegration:
 
                     # Integrate and yield as array
                     # FIXME: Currently hardcoded parallel/sequential switch, make into config parameter with default
-                    int_results[scan_elem][ocmpi] = integrator.integrate(
+                    amplitude_results_freq_ocmpi[scan_elem][ocmpi] = integrator.integrate(
                         ocmpi[1],
                         sumfreq_points,
                         rsp_points,
@@ -575,107 +577,29 @@ class SpectralIntegration:
                         parallel=True
                     )
 
-                    # FIXME: Migrate
-                    if not pltd_rsp:
+                    amplitude_results_freq[scan_elem] += amplitude_results_freq_ocmpi[scan_elem][ocmpi]
 
-                        rsp_intn = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
+            intensity_results_freq = {}
+            amplitude_results_time = {}
+            intensity_results_time = {}
+            int_results_time_integrated = {}
 
-                        z_max = np.amax(rsp_intn)
-                        spec_fig = plt.figure(figsize=(6, 6))
-                        ax_def = spec_fig.add_subplot(1, 1, 1)
-                        # Logarithmic plot
+            for scan_elem in amplitude_results_freq:
 
+                # Frequency-domain intensities
+                intensity_results_freq[scan_elem] = np.square(np.absolute(amplitude_results_freq[scan_elem]))
 
-                        palette = ax_def.pcolor(np.arange(rsp_points[1][0]*self.resolution, (rsp_points[1][1] + 1)*self.resolution, self.resolution),
-                                                -1.0*np.arange(rsp_points[0][0] * self.resolution, (rsp_points[0][1] + 1) * self.resolution, self.resolution),
-                                                rsp_intn,
-                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                                                cmap='hot_r', shading='nearest')
-                        ax_def.set_aspect('equal')
-                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-                        spec_fig.savefig('rsp_plot.png', dpi=180)
-                        plt.close(spec_fig)
+                # Time-domain amplitudes
+                # Fourier transform to time domain after padding
+                amplitude_results_time[scan_elem] =\
+                    np.array(np.fft.fft(np.fft.fftshift(pad_for_ft(amplitude_results_freq[scan_elem], sumfreq_points))))
 
-                        pltd_rsp = True
+                # Time-domain intensities
+                intensity_results_time[scan_elem] = np.square(np.absolute(amplitude_results_time[scan_elem]))
 
-                    # FIXME: Migrate
-                    #plt.plot(np.arange(pulse_ranges_points[0][0] * self.resolution, (pulse_ranges_points[0][1] + 1) * self.resolution,
-                    #                   self.resolution),
-                    #         pulses_on_grid[0])
-                    #plt.savefig('p1_' + str(scan_elem) + '.png')
-                    #plt.close()
-                    #plt.plot(np.arange(pulse_ranges_points[1][0] * self.resolution, (pulse_ranges_points[1][1] + 1) * self.resolution,
-                    #                   self.resolution),
-                    #         pulses_on_grid[1])
-                    #plt.savefig('p2_' + str(scan_elem) + '.png')
-                    #plt.close()
+                # Time-domain integrated intensities
+                # TODO: Determine and use appropriate dt for correct proportionality
+                int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem])
 
-                    #plt.plot(np.arange(pulse_ranges_points[2][0] * self.resolution, (pulse_ranges_points[2][1] + 1) * self.resolution,
-                    #                   self.resolution),
-                    #         pulses_on_grid[2])
-                    #plt.savefig('p3_' + str(scan_elem) + '.png')
-                    #plt.close()
-
-
-                print('Processed in:', time.time() - ctime)
-
-
-
-                for ocmpi in int_results[scan_elem]:
-                    int_results_sum[scan_elem] += int_results[scan_elem][ocmpi]
-
-
-            if self.detector.detection_method == 'freq':
-
-                intensity_results_freq = {}
-
-                for scan_elem in int_results_sum:
-                    intensity_results_freq[scan_elem] = np.square(np.absolute(int_results_sum[scan_elem]))
-
-                return intensity_results_freq
-
-            # FIXME: Migrate
-            #for scan_elem in int_results_sum:
-            # intensity_results_freq = {}
-            #    intensity_results_freq[scan_elem] = np.square(np.absolute(int_results_sum[scan_elem]))
-            #
-            #    plt.plot(np.arange(sumfreq_points[0]*self.resolution, (sumfreq_points[1] + 1)*self.resolution, self.resolution ),
-            #        intensity_results_freq[scan_elem])
-            #    plt.savefig('plt_' + str(scan_elem) + '.png')
-            #    plt.close()
-
-
-            if self.detector.detection_method in ['time', 'int']:
-
-                int_results_t = {}
-                intensity_results_time = {}
-
-                for scan_elem in int_results_sum:
-
-                    # Fourier transform to time domain after padding
-                    int_results_t[scan_elem] = np.array(np.fft.fft(np.fft.fftshift(pad_for_ft(int_results_sum[scan_elem], sumfreq_points))))
-
-                for scan_elem in int_results_sum:
-                    intensity_results_time[scan_elem] = np.square(np.absolute(int_results_t[scan_elem]))
-
-                    # FIXME: Migrate
-                    #    plt.plot(range(len(intensity_results_time[scan_elem])), intensity_results_time[scan_elem])
-                    #    plt.savefig('plt_t' + str(scan_elem) + '.png')
-                    #    plt.close()
-
-                # Return the time-domain intensities
-                if self.detector.detection_method == 'time':
-
-                    return intensity_results_time
-
-                # Return the time-integrated intensities
-                elif self.detector.detection_method == 'int':
-
-                    int_results_time_integrated = {}
-
-                    for scan_elem in int_results_t:
-
-                        # TODO: Determine and use appropriate dt for correct proportionality
-                        int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem])
-
-                    return int_results_time_integrated
+            return (amplitude_results_freq, intensity_results_freq, amplitude_results_time,
+                    intensity_results_time, int_results_time_integrated)

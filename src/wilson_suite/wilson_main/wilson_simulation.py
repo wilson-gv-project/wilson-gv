@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from functools import partial
-from collections.abc import Sequence
 from .simulation_core import SimulationCore
 from ..wilson_system.system_data import MolSystemData
 from ..wilson_integrate.integrator import SpectralIntegration
@@ -12,7 +11,7 @@ import copy
 @dataclass
 class WilsonSimulation:
     """
-    Class to organize and carry out a spectral calculation
+    Class to organize and carry out a spectral calculation.
 
     core: A SimulationCore instance holding information about the experiment and the terms derived to simulate it
 
@@ -451,5 +450,61 @@ class WilsonSimulation:
         """
         Lightweight method to present some of the key results.
         """
+
+        # FIXME: Migrate
+        if not pltd_rsp:
+            rsp_intn = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
+
+            z_max = np.amax(rsp_intn)
+            spec_fig = plt.figure(figsize=(6, 6))
+            ax_def = spec_fig.add_subplot(1, 1, 1)
+            # Logarithmic plot
+
+            palette = ax_def.pcolor(
+                np.arange(rsp_points[1][0] * self.resolution, (rsp_points[1][1] + 1) * self.resolution,
+                          self.resolution),
+                -1.0 * np.arange(rsp_points[0][0] * self.resolution, (rsp_points[0][1] + 1) * self.resolution,
+                                 self.resolution),
+                rsp_intn,
+                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
+                cmap='hot_r', shading='nearest')
+            ax_def.set_aspect('equal')
+            colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
+            spec_fig.savefig('rsp_plot.png', dpi=180)
+            plt.close(spec_fig)
+
+            pltd_rsp = True
+
+        # FIXME: Migrate
+        # plt.plot(np.arange(pulse_ranges_points[0][0] * self.resolution, (pulse_ranges_points[0][1] + 1) * self.resolution,
+        #                   self.resolution),
+        #         pulses_on_grid[0])
+        # plt.savefig('p1_' + str(scan_elem) + '.png')
+        # plt.close()
+        # plt.plot(np.arange(pulse_ranges_points[1][0] * self.resolution, (pulse_ranges_points[1][1] + 1) * self.resolution,
+        #                   self.resolution),
+        #         pulses_on_grid[1])
+        # plt.savefig('p2_' + str(scan_elem) + '.png')
+        # plt.close()
+
+        # plt.plot(np.arange(pulse_ranges_points[2][0] * self.resolution, (pulse_ranges_points[2][1] + 1) * self.resolution,
+        #                   self.resolution),
+        #         pulses_on_grid[2])
+        # plt.savefig('p3_' + str(scan_elem) + '.png')
+        # plt.close()
+
+        # FIXME: Migrate
+        # for scan_elem in int_results_sum:
+        # intensity_results_freq = {}
+        #    intensity_results_freq[scan_elem] = np.square(np.absolute(int_results_sum[scan_elem]))
+        #
+        #    plt.plot(np.arange(sumfreq_points[0]*self.resolution, (sumfreq_points[1] + 1)*self.resolution, self.resolution ),
+        #        intensity_results_freq[scan_elem])
+        #    plt.savefig('plt_' + str(scan_elem) + '.png')
+        #    plt.close()
+        # FIXME: Migrate
+        #    plt.plot(range(len(intensity_results_time[scan_elem])), intensity_results_time[scan_elem])
+        #    plt.savefig('plt_t' + str(scan_elem) + '.png')
+        #    plt.close()
 
         pass

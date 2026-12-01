@@ -395,14 +395,12 @@ class EmPulse:
 
     def evalFreqSpace(self, w: float | MutableSequence[float] ) -> float | MutableSequence[float]:
         """
-        Evaluate pulse amplitude in frequency space (for a scalar or range
-
-        Currently only supports Gaussian pulses
+        Evaluate pulse amplitude in frequency space (for a scalar or range). Currently only supports Gaussian pulses.
 
         w: Float or array-like: Frequency argument(s) over which to evaluate
-        """
 
-        # TODO: Test
+        returns: Evaluated pulse amplitudes of same structure as w
+        """
 
         if not self.env == 'gaussian':
             raise ValueError('Evaluation currently not implemented for non-Gaussian pulses')
