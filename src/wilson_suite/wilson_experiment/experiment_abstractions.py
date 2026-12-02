@@ -1298,7 +1298,7 @@ class FieldAnalysis:
         """
 
         from itertools import permutations as permutations
-        from wilson_suite.wilson_intensities.amplitudes.averaging import get_pol_laser
+        from wilson_suite.wilson_orientational_averaging.averaging import get_pol_laser
 
         # Initializing magnitude condition bank and "actually used" register
         magnitude_condition_bank = {}

@@ -43,10 +43,10 @@ from matplotlib.collections import PatchCollection
 from matplotlib.colors import to_rgba
 
 from wilson_suite.wilson_analysis.render.plot_spectrum import plot_feature_boxes, plot_rsp_func, plot_spectrum
-from wilson_suite.wilson_intensities.refac_rsp_eval.features import SpectralFeature, SpectralWindow
-from wilson_suite.wilson_intensities.refac_rsp_eval.grid import Box
-from wilson_suite.wilson_intensities.refac_rsp_eval.pipeline import EvalRspResult
-from wilson_suite.wilson_intensities.refac_rsp_eval.plan import ResLocPoint
+from wilson_suite.wilson_response_evaluate.features import SpectralFeature, SpectralWindow
+from wilson_suite.wilson_response_evaluate.grid import Box
+from wilson_suite.wilson_response_evaluate.pipeline import EvalRspResult
+from wilson_suite.wilson_response_evaluate.plan import ResLocPoint
 
 
 def toy_axes(a_range=(-20., 20.), b_range=(-20., 20.)) -> dict[str, np.ndarray]:
@@ -592,6 +592,21 @@ def test_feature_boxes_1d_are_lines_at_the_box_edges():
 
     edges = {(line.get_xdata()[0], line.get_linestyle()) for line in ax.lines[1:]}   # [0]: the spectrum
     assert edges == {(-5., '-'), (5., '-'), (15., '--'), (45., '--')}
+
+
+@pytest.mark.parametrize('names', ['A', 'AB'])
+def test_feature_boxes_draw_nothing_for_an_infinite_box(names):
+    """The inside feature with the box (-inf, inf) on every axis: no outline, no peak mark."""
+    spec = boxed_result({ax: toy_axes()[ax] for ax in names})
+    window = spec.spectral_window
+    endless = replace(window.full_features[0], feat_box=Box({ax: (-np.inf, np.inf) for ax in names}))
+    spec = replace(spec, spectral_window=SpectralWindow(window.box, [endless], []))
+    _, ax, _, _ = plot_rsp_func(spec, dynrange=100.)
+    before = (len(ax.lines), len(ax.collections))
+
+    plot_feature_boxes(ax, spec)
+
+    assert (len(ax.lines), len(ax.collections)) == before
 
 
 def test_plot_rsp_func_boxes_outlines_the_boxes():
