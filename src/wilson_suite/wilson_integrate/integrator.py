@@ -6,8 +6,7 @@ from math import floor, ceil, inf
 import numpy as np
 import time
 import scipy.integrate as scint
-import matplotlib.pyplot as plt
-import matplotlib.colors as colors
+
 
 class SumFreqIntegrator:
     """
@@ -402,9 +401,10 @@ class SpectralIntegration:
         self.int_strategy = self.__get_int_strategy()
 
         # Get integration results
-        self.amplitudes_freq, self.intensities_freq,
-        self.amplitudes_time, self.intensities_time,
-        self.integrated_intensities_time = self.__integrate_all_tasks()
+        self.amplitudes_freq, self.intensities_freq, self.amplitudes_time, self.intensities_time, self.integrated_intensities_time = self.__integrate_all_tasks()
+
+        # TODO: Based on detector, here choose (possibly a subset) of the integration results to present as
+        #  self.detected_result
 
 
     def __get_int_strategy(self):
@@ -454,15 +454,8 @@ class SpectralIntegration:
         """
         Carry out all integration tasks and produce the result
 
-        TODO: Reconsider the design: It may be just as well to produce all the results (freq, time, integrated time)
-         and store them as separate attributes. This is because the FFT and intensity integrations are likely not
-         costly compared to the pulse integrations themselves.
-
-        TODO: Decide
-         a) Which or both of amplitude and intensity data will be yielded,
-         b) any further detailed data that should also be yielded/kept (ocmpi?)
-
-        Returns: Integration results: Composition currently varies with detection method
+        Returns: Integration results: Frequency-domain amplitudes and intensities, time-domain amplitudes and
+        intensities, integrated time-domain intensities
         """
 
         if not self.int_strategy == 'sum_freq':
@@ -562,7 +555,6 @@ class SpectralIntegration:
                     for ax in self.rsp_results[ocmpi].axis_points:
                         rsp_points.append([round(self.rsp_results[ocmpi].axis_points[ax][0] / self.resolution),
                                            round(self.rsp_results[ocmpi].axis_points[ax][-1] / self.resolution)])
-
 
                     # Integrate and yield as array
                     # FIXME: Currently hardcoded parallel/sequential switch, make into config parameter with default

@@ -6,7 +6,8 @@ from ..wilson_integrate.integrator import SpectralIntegration
 from math import floor, ceil
 import numpy as np
 import copy
-
+import matplotlib.pyplot as plt
+import matplotlib.colors as colors
 
 @dataclass
 class WilsonSimulation:
@@ -451,8 +452,24 @@ class WilsonSimulation:
         Lightweight method to present some of the key results.
         """
 
-        # FIXME: Migrate
-        if not pltd_rsp:
+        # Plot 1D and 2D response functions
+        for ocmpi in self.rsp_results:
+
+            curr_rsp = self.rsp_results[ocmpi]
+
+            rsp_dim = len(curr_rsp.amplitude.shape)
+
+            if rsp_dim == 1:
+
+                for
+
+            elif rsp_dim == 2:
+
+
+            else:
+
+                print('Response function dimensionality > 2 plotting not yet supported')
+
             rsp_intn = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
 
             z_max = np.amax(rsp_intn)
