@@ -5,7 +5,6 @@ shows here.
 
 Water has 3 modes (0, 1, 2): every pair of fixed labels (a, b) is checked, and term 12's sum over c has 3 entries.
 Inputs: the data dict of data_for_tests/g16_h2o_HF_STO3G.out, read with read_from_sources (input side only).
-A change in the reader would still show: the stored numbers of evv_reference.json would no longer match.
 Settings of evv_reference.json: laser_pol (1, 1, 1), i.e. all pulses and the detector along x.
 
 Two kinds of denominator:

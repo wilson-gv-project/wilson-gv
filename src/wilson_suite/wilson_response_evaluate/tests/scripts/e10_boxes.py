@@ -6,7 +6,6 @@ box_rule of spectrum_on_grid) against all_features_on_grid (no cut). Two lists o
     RULES     compare the two rules, at dynrange 100, 500 and 1000: amplitude (eps 0.1); intensity unscaled,
               scaled with minimum_box_padding 0 and 10 cm-1 (the default)
                   python -m wilson_suite.wilson_response_evaluate.tests.scripts.e10_boxes rules
-Most of the time goes to all_features_on_grid on ACDM.
 
 Per case, all_features_on_grid once (the reference: the slow step, on ACDM in the quick_start window_box), then
 spectrum_on_grid with each setting and cut_tails=True (each feature on its own feat_box only). Scores per setting:
@@ -15,15 +14,15 @@ spectrum_on_grid with each setting and cut_tails=True (each feature on its own f
     >10%     the share of those points more than 10 % off
     grid s   spectrum_on_grid's time (feat_boxes + the values on the grid)
     kept     features evaluated on the grid (inside window_box, or outside with a feat_box that reaches in)
-    whole    of those, the ones whose feat_box covers all of window_box: the costly ones (each evaluated on the
-             full grid)
+    whole    of those, the ones whose feat_box covers all of window_box, so each is evaluated on the
+             full grid
 
 Cases: formaldehyde and ACDM; the quick_start window_box (A (700, 3400), B (10, 3500), 700 x 700 points) and a zoom
 (+-150 cm-1 around the strongest feature inside it, 301 x 301 points). The 14 EVV terms, anharmonic states,
 gamma 4.7 cm-1.
 
 A setting: rule (the box rule; amplitude_half_widths if not given) and its knobs, dynrange required. To tune: edit
-SETTINGS or RULES and run as above, or, from a notebook, with your own result and window_box:
+SETTINGS or RULES and run as above, or, from a notebook, with any result and window_box:
     from wilson_suite.wilson_response_evaluate.tests.scripts.e10_boxes import reference, score
     ref = reference(result, window_box, n_points_per_axis)                                  # once: all_features_on_grid
     score(result, window_box, n_points_per_axis, ref, dynrange=500., eps=0.3)               # as often as wanted

@@ -54,7 +54,7 @@ def state(label: str, energy: float) -> VibState:
 
 
 # Two modes, cm-1. Harmonic frequencies (Hessian eigenvalues) E0_eigval, E1_eigval; the anharmonic states
-# lie below them, as in real data: fundamentals about 5 % lower, 2-quanta states below the sum of their
+# lie below them, as in real data: fundamentals 5 to 9 % lower, 2-quanta states below the sum of their
 # fundamentals ('0,1' by 100, '0,0' by 50). Every energy difference is distinct.
 E0, E1, E01, E00 = 1000., 1500., 2400., 1950.
 E0_eigval, E1_eigval = 1100., 1580.
@@ -236,7 +236,7 @@ def make_func_to_compute_avrg(*,
     evaluate.calculate_avrg_tensor_einsum, which gives every index set at once.
     Returns f(index_choices, props_data) -> the value, e.g. f({'a': 0, 'b': 1, 'c': 0}, props).
     """
-    props_and_names = tuple(zip(avrg_expression, avrg_expression.names))     # names once, not per call
+    props_and_names = tuple(zip(avrg_expression, avrg_expression.names))
 
     def compute_for_idx_choice(index_choices: dict, props_data: MolPropsCollection) -> float:
         """The averaged part at index_choices, from the data in props_data."""

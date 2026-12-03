@@ -70,7 +70,10 @@ def test_propscollection_sort_puts_non_averaged_last():
 
 
 def test_propscollection_names_one_per_property_in_order():
-    """term 8's averaged part polgrad[b] * dipgrad[a] * dipgrad[c] + cff[a, b, c]: dipgrad is named twice"""
+    """
+    The averaged part polgrad[b] * dipgrad[a] * dipgrad[c], and cff[a, b, c]: dipgrad is
+    named twice.
+    """
     coll = PropsCollection([polprop(ops=(0, 3), inds='b'), polprop(ops=(1,), inds='a'), polprop(ops=(2,), inds='c'),
                             polprop(inds='abc')])
 
@@ -83,12 +86,15 @@ def test_propscollection_equality_is_symmetric_ignores_order_and_counts_repeats(
 
     assert one != both and both != one
     assert PropsCollection([]) != one and one != PropsCollection([])
-    assert PropsCollection([p1, p1]) != one                 # a repeated prop is another product
+    assert PropsCollection([p1, p1]) != one     # a repeated property is another product
     assert both == PropsCollection([p2, p1]) and hash(both) == hash(PropsCollection([p2, p1]))
 
 
 def test_propscollection_equality_counts_the_order_of_slots_in_a_prop():
-    """the slots go to the data array's Cartesian axes in order, so (0, 1) and (1, 0) are different props"""
+    """
+    The slots go to the data array's Cartesian axes in order, so (0, 1) and (1, 0) are
+    different properties.
+    """
     assert PropsCollection([polprop(ops=(0, 1), inds='a')]) != PropsCollection([polprop(ops=(1, 0), inds='a')])
 
 
@@ -123,9 +129,7 @@ def test_freqterms_split_by_pert_wf_diff():
 
 ## ResCondKey ---------------------------------------------------------------
 # One resonance condition stripped to what identifies it: which quanta sit on each side of the
-# energy difference, and which perturbing frequencies enter. plan.py keeps these instead of
-# derive's ResonanceCondition so a ResonanceMotif can be hashed, compared and pickled without
-# holding derive objects.
+# energy difference, and which perturbing frequencies enter.
 
 
 
