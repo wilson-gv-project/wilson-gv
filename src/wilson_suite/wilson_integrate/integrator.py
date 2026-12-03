@@ -401,7 +401,7 @@ class SpectralIntegration:
         self.int_strategy = self.__get_int_strategy()
 
         # Get integration results
-        self.amplitudes_freq, self.intensities_freq, self.amplitudes_time, self.intensities_time, self.integrated_intensities_time = self.__integrate_all_tasks()
+        self.freq_pts, self.amplitudes_freq, self.intensities_freq, self.t_pts, self.amplitudes_time, self.intensities_time, self.integrated_intensities_time = self.__integrate_all_tasks()
 
         # TODO: Based on detector, here choose (possibly a subset) of the integration results to present as
         #  self.detected_result
@@ -463,6 +463,8 @@ class SpectralIntegration:
 
         if self.int_strategy == 'sum_freq':
 
+            # FIXME: Clear up confusing use of "range", "points"
+
             integrator = SumFreqIntegrator()
 
             # Go through collective pulse ranges and determine the achievable sum-frequency
@@ -505,8 +507,14 @@ class SpectralIntegration:
             else:
                     sumfreq_range = achievable_sumfreq_range
 
+
             # Sumfreq starts/ends at grid points
             sumfreq_points = [round(sumfreq_range[0]/self.resolution), round(sumfreq_range[1]/self.resolution)]
+
+            # Plot points
+            sumfreq_plot_points = np.linspace(sumfreq_points[0], sumfreq_points[1], sumfreq_points[1] - sumfreq_points[0] + 1)
+            # FIXME: Now just a range, get appropriate steps (REF "dt" fixme below)
+            t_plot_points = np.arange(0, sumfreq_points[1] - sumfreq_points[0] + 1, 1)
 
             # Main integration calls, initialize result holders
             amplitude_results_freq_ocmpi = {}
@@ -583,6 +591,7 @@ class SpectralIntegration:
 
                 # Time-domain amplitudes
                 # Fourier transform to time domain after padding
+
                 amplitude_results_time[scan_elem] =\
                     np.array(np.fft.fft(np.fft.fftshift(pad_for_ft(amplitude_results_freq[scan_elem], sumfreq_points))))
 
@@ -590,8 +599,9 @@ class SpectralIntegration:
                 intensity_results_time[scan_elem] = np.square(np.absolute(amplitude_results_time[scan_elem]))
 
                 # Time-domain integrated intensities
-                # TODO: Determine and use appropriate dt for correct proportionality
+                # FIXME: Determine and use appropriate dt for correct proportionality and time range
                 int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem])
 
-            return (amplitude_results_freq, intensity_results_freq, amplitude_results_time,
-                    intensity_results_time, int_results_time_integrated)
+            return (sumfreq_plot_points, amplitude_results_freq, intensity_results_freq,
+                    t_plot_points, amplitude_results_time, intensity_results_time,
+                    int_results_time_integrated)

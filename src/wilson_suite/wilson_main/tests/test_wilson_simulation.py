@@ -29,31 +29,3 @@ wilson_sim = WilsonSimulation(core=sim_core, system_data=molsys_data, states_cho
 
 # To hold instances of FieldAnalysis
 acc_res = np.zeros(sim_core.experiment.field_analyses.shape)
-
-
-
-for scan_elem in np.ndindex(acc_res.shape):
-
-    acc_res[scan_elem] = wilson_sim.int_results.int_results[scan_elem]
-
-
-a1_range = 1.0* np.array([i * sim_core.experiment.scans[0].scan_objs[0].coeff + sim_core.experiment.field.pulses[0].cf
-                     for i in sim_core.experiment.scans[0].range])
-
-
-a2_range = np.array([i * sim_core.experiment.scans[1].scan_objs[0].coeff + sim_core.experiment.field.pulses[1].cf for i in sim_core.experiment.scans[1].range
-])
-
-z_max = np.amax(acc_res)
-spec_fig = plt.figure(figsize=(6, 6))
-ax_def = spec_fig.add_subplot(1, 1, 1)
-# Logarithmic plot
-palette = ax_def.pcolor(a2_range,
-                        a1_range,
-                        acc_res,
-                        norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                        cmap='hot_r', shading='nearest')
-ax_def.set_aspect('equal')
-colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-spec_fig.savefig('scan_plot.png', dpi=180)
-plt.close(spec_fig)

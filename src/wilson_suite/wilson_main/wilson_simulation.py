@@ -3,11 +3,16 @@ from functools import partial
 from .simulation_core import SimulationCore
 from ..wilson_system.system_data import MolSystemData
 from ..wilson_integrate.integrator import SpectralIntegration
+from ..wilson_utils.common_labels import cap_alpha_labels
+from ..wilson_derive.term_var_translate import simple_term_axis_translation
+from ..wilson_response_evaluate.pipeline import evaluate_response_terms, spectrum_on_grid
+from ..wilson_response_evaluate.features import amplitude_half_widths
 from math import floor, ceil
 import numpy as np
 import copy
 import matplotlib.pyplot as plt
 import matplotlib.colors as colors
+from mayavi import mlab
 
 @dataclass
 class WilsonSimulation:
@@ -229,11 +234,7 @@ class WilsonSimulation:
         rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
 
-        from ..wilson_utils.common_labels import cap_alpha_labels
-        from ..wilson_derive.term_var_translate import simple_term_axis_translation
-        from ..wilson_intensities.refac_rsp_eval.pipeline import evaluate_response_terms, spectrum_on_grid
-        from ..wilson_intensities.refac_rsp_eval.features import amplitude_half_widths
-        from ..wilson_intensities.refac_rsp_eval.grid import Box
+
 
         # FIXME: Using a trivial lineshape parameter for testing
         # TODO: Make this be passed to WilsonSimulation with a default
@@ -249,9 +250,7 @@ class WilsonSimulation:
             terms_axis_vars = []
 
             axis_translation = {}
-            window_box_dict = {}
-
-            points_per_axis = {}
+            axis_points = {}
 
             acc = 0
 
@@ -265,11 +264,11 @@ class WilsonSimulation:
 
                 axis_translation[ tuple([i + 1 for i in range(acc + ocmpi[1][ax])] )] = copy.deepcopy(ax_comb_ref)
 
-                # Window boxes snap to overall grid by the range construction
-                window_box_dict[cap_alpha_labels[ax]] = (self.int_ranges_coll[ocmpi][ax][0], self.int_ranges_coll[ocmpi][ax][1])
+                points_this_axis = int(round((self.int_ranges_coll[ocmpi][ax][1] - self.int_ranges_coll[ocmpi][ax][0])
+                                             / self.integration_resolution)) + 1
 
-                points_per_axis[cap_alpha_labels[ax]] = int(round(
-                    (self.int_ranges_coll[ocmpi][ax][1] - self.int_ranges_coll[ocmpi][ax][0])/self.integration_resolution ) ) + 1
+                # Window boxes snap to overall grid by the range construction
+                axis_points[cap_alpha_labels[ax]] = np.linspace(self.int_ranges_coll[ocmpi][ax][0], self.int_ranges_coll[ocmpi][ax][1], points_this_axis)
 
                 acc += ocmpi[1][ax]
 
@@ -287,8 +286,7 @@ class WilsonSimulation:
 
             # Evaluate on grid
             rsp_result = spectrum_on_grid(term_eval_result,
-                                          window_box=Box(window_box_dict),
-                                          n_points_per_axis=points_per_axis,
+                                          axis_points = axis_points,
                                           box_rule=partial(
                                               amplitude_half_widths, dynrange=self.dynrange
                                             )
@@ -447,81 +445,263 @@ class WilsonSimulation:
 
         return int_results
 
-    def present_results(self):
+    def present_results(self, plot_response = False,
+                        plot_freq_intensities = False,
+                        plot_time_intensities: bool = False,
+                        plot_integrated_time_intensities: bool = False):
         """
-        Lightweight method to present some of the key results.
+        Lightweight method to present some of the key results. For now only plotting real-valued quantities.
+
+        Boolean switches (all default False):
+
+        plot_response: Plot response function intensities?
+
+        plot_freq_intensities: Plot pulse-integrated frequency-domain intensities?
+
+        plot_time_intensities: Plot pulse-integrated time-domain intensities?
+
+        plot_integrated_time_intensities: Plot pulse- and time-integrated time-domain intensities?
+
+        Produces: Various plots according to switches
+
+        TODO: Work out something for plotting amplitudes? Also, abstract 1D, 2D, 3D simple plots to separate routines
+        to avoid repetition? Also have something to plot the pulses?
         """
 
-        # Plot 1D and 2D response functions
-        for ocmpi in self.rsp_results:
+        if plot_response:
 
-            curr_rsp = self.rsp_results[ocmpi]
+            # Plot 1D and 2D response functions
+            ocmpi_ctr = 0
 
-            rsp_dim = len(curr_rsp.amplitude.shape)
+            # TODO: Consider how to represent axes w.r.t. wavevectors/phase-matching? Optionally use coeffs for
+            #  axis ranges? (Correspondence with plots w.r.t. scan carrier freqs.)
 
-            if rsp_dim == 1:
+            for ocmpi in self.rsp_results:
 
-                for
+                ocmpi_ctr += 1
 
-            elif rsp_dim == 2:
+                curr_rsp = self.rsp_results[ocmpi]
 
+                rsp_dim = len(curr_rsp.amplitude.shape)
+
+                rsp_intensities = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
+
+                if rsp_dim == 1:
+
+                    plt.plot(curr_rsp.axis_points[cap_alpha_labels[0]], rsp_intensities)
+                    plt.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
+                    plt.close()
+
+                elif rsp_dim == 2:
+
+                    z_max = np.amax(rsp_intensities)
+                    spec_fig = plt.figure(figsize=(6, 6))
+                    ax_def = spec_fig.add_subplot(1, 1, 1)
+                    # Logarithmic plot
+
+                    palette = ax_def.pcolor(curr_rsp.axis_points[cap_alpha_labels[1]],
+                                                  curr_rsp.axis_points[cap_alpha_labels[0]],
+                                                  rsp_intensities,
+                                                  norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
+                                                  cmap='hot_r', shading='nearest')
+
+                    ax_def.set_aspect('equal')
+                    colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
+                    spec_fig.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
+
+                    plt.close(spec_fig)
+
+                elif rsp_dim == 3:
+
+                    r1, r2, r3 = np.meshgrid(curr_rsp.axis_points[cap_alpha_labels[0]],
+                                             curr_rsp.axis_points[cap_alpha_labels[1]],
+                                             curr_rsp.axis_points[cap_alpha_labels[2]],)
+                    res_field = mlab.pipeline.scalar_field(r1, r2, r3, rsp_intensities)
+                    mlab.pipeline.volume(res_field, vmin=min(res_field), vmax=max(res_field))
+                    mlab.axes()
+                    mlab.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
+                    mlab.close()
+
+
+                else:
+
+                    print('Dimensionality > 3 plotting not supported')
+
+        exp = self.core.experiment
+
+        scan_dimensionality = len(exp.field_analyses.shape)
+
+        scan_dimensions = list(self.core.experiment.field_analyses.shape)
+
+        # TODO for scan dimensions: Decide how to report which attribute was scanned
+        #  For now only reporting carrier freq scans with one scan object per scan
+
+        if not all([len(i.scan_objs) == 1 for i in self.core.experiment.scans]):
+            return
+
+        for scan in exp.scans:
+            if not scan.scan_objs[0].category == 'pulse' and scan.scan_objs[0].subcategory == 'cf':
+                return
+
+        scan_ranges = []
+
+        for i in range(scan_dimensionality):
+
+            scan_ranges.append(np.array(
+            [j * exp.scans[i].scan_objs[0].coeff + exp.field.pulses[exp.scans[i].scan_objs[0].id].cf
+             for j in exp.scans[i].range]))
+
+
+        if plot_freq_intensities:
+
+            if scan_dimensionality + 1 > 3:
+                print('Dimensionality > 3 plotting not yet supported')
 
             else:
 
-                print('Response function dimensionality > 2 plotting not yet supported')
+                if scan_dimensionality == 0:
 
-            rsp_intn = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
+                    plt.plot(self.int_results.freq_pts, self.int_results.intensities_freq)
+                    plt.savefig('freq_intensities.png', dpi=180)
+                    plt.close()
 
-            z_max = np.amax(rsp_intn)
-            spec_fig = plt.figure(figsize=(6, 6))
-            ax_def = spec_fig.add_subplot(1, 1, 1)
-            # Logarithmic plot
+                else:
 
-            palette = ax_def.pcolor(
-                np.arange(rsp_points[1][0] * self.resolution, (rsp_points[1][1] + 1) * self.resolution,
-                          self.resolution),
-                -1.0 * np.arange(rsp_points[0][0] * self.resolution, (rsp_points[0][1] + 1) * self.resolution,
-                                 self.resolution),
-                rsp_intn,
-                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                cmap='hot_r', shading='nearest')
-            ax_def.set_aspect('equal')
-            colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-            spec_fig.savefig('rsp_plot.png', dpi=180)
-            plt.close(spec_fig)
+                    # NOTE: I make a convention here to have the first ranks correspond to scan points (and the last be
+                    # detector points)
 
-            pltd_rsp = True
+                    # Initializing results holder
+                    res_for_plot = np.zeros(tuple(scan_dimensions + (len(self.int_results.freq_pts),)))
 
-        # FIXME: Migrate
-        # plt.plot(np.arange(pulse_ranges_points[0][0] * self.resolution, (pulse_ranges_points[0][1] + 1) * self.resolution,
-        #                   self.resolution),
-        #         pulses_on_grid[0])
-        # plt.savefig('p1_' + str(scan_elem) + '.png')
-        # plt.close()
-        # plt.plot(np.arange(pulse_ranges_points[1][0] * self.resolution, (pulse_ranges_points[1][1] + 1) * self.resolution,
-        #                   self.resolution),
-        #         pulses_on_grid[1])
-        # plt.savefig('p2_' + str(scan_elem) + '.png')
-        # plt.close()
+                    # Fill results
+                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
+                        for freq_pt in range(len(self.int_results.freq_pts)):
+                            res_for_plot[scan_elem + (freq_pt,)] = self.int_results.intensities_freq[scan_elem][freq_pt]
 
-        # plt.plot(np.arange(pulse_ranges_points[2][0] * self.resolution, (pulse_ranges_points[2][1] + 1) * self.resolution,
-        #                   self.resolution),
-        #         pulses_on_grid[2])
-        # plt.savefig('p3_' + str(scan_elem) + '.png')
-        # plt.close()
+                    if scan_dimensionality == 1:
 
-        # FIXME: Migrate
-        # for scan_elem in int_results_sum:
-        # intensity_results_freq = {}
-        #    intensity_results_freq[scan_elem] = np.square(np.absolute(int_results_sum[scan_elem]))
-        #
-        #    plt.plot(np.arange(sumfreq_points[0]*self.resolution, (sumfreq_points[1] + 1)*self.resolution, self.resolution ),
-        #        intensity_results_freq[scan_elem])
-        #    plt.savefig('plt_' + str(scan_elem) + '.png')
-        #    plt.close()
-        # FIXME: Migrate
-        #    plt.plot(range(len(intensity_results_time[scan_elem])), intensity_results_time[scan_elem])
-        #    plt.savefig('plt_t' + str(scan_elem) + '.png')
-        #    plt.close()
+                        z_max = np.amax(self.int_results.intensities_freq)
+                        spec_fig = plt.figure(figsize=(6, 6))
+                        ax_def = spec_fig.add_subplot(1, 1, 1)
 
-        pass
+                        palette = ax_def.pcolor(scan_ranges[0], self.int_results.freq_pts,
+                                                res_for_plot,
+                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
+                                                cmap='hot_r', shading='nearest')
+
+                        ax_def.set_aspect('equal')
+                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
+                        spec_fig.savefig('freq_intensities.png', dpi=180)
+                        plt.close(spec_fig)
+
+                    elif scan_dimensionality == 2:
+
+                        s1, s2, w = np.meshgrid(scan_ranges[0], scan_ranges[1], self.int_results.freq_pts)
+                        res_field = mlab.pipeline.scalar_field(s1, s2, w, res_for_plot)
+                        mlab.pipeline.volume(res_field, vmin = min(res_field), vmax = max(res_field))
+                        mlab.axes()
+                        mlab.savefig('freq_intensities.png', dpi=180)
+                        mlab.close()
+
+        if plot_time_intensities:
+
+            if scan_dimensionality + 1 > 3:
+                print('Dimensionality > 3 plotting not yet supported')
+
+            else:
+
+                if scan_dimensionality == 0:
+
+                    plt.plot(self.int_results.t_pts, self.int_results.intensities_time)
+                    plt.savefig('time_intensities.png', dpi=180)
+                    plt.close()
+
+                else:
+
+                    # NOTE: Again convention here to have the first ranks correspond to scan points (and the last be
+                    # detector points)
+
+                    # Initializing results holder
+                    res_for_plot = np.zeros(tuple(scan_dimensions + (len(self.int_results.t_pts),)))
+
+                    # Fill results
+                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
+                        for t_pt in range(len(self.int_results.t_pts)):
+                            res_for_plot[scan_elem + (t_pt,)] = self.int_results.intensities_time[scan_elem][t_pt]
+
+                    if scan_dimensionality == 1:
+
+                        z_max = np.amax(self.int_results.intensities_time)
+                        spec_fig = plt.figure(figsize=(6, 6))
+                        ax_def = spec_fig.add_subplot(1, 1, 1)
+
+                        palette = ax_def.pcolor(scan_ranges[0], self.int_results.t_pts,
+                                                res_for_plot,
+                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
+                                                cmap='hot_r', shading='nearest')
+
+                        ax_def.set_aspect('equal')
+                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
+                        spec_fig.savefig('time_intensities.png', dpi=180)
+                        plt.close(spec_fig)
+
+                    elif scan_dimensionality == 2:
+
+                        s1, s2, t = np.meshgrid(scan_ranges[0], scan_ranges[1], self.int_results.t_pts)
+                        res_field = mlab.pipeline.scalar_field(s1, s2, t, res_for_plot)
+                        mlab.pipeline.volume(res_field, vmin = min(res_field), vmax = max(res_field))
+                        mlab.axes()
+                        mlab.savefig('time_intensities.png', dpi=180)
+                        mlab.close()
+
+        if plot_integrated_time_intensities:
+
+            if scan_dimensionality > 3:
+                print('Dimensionality > 3 plotting not yet supported')
+
+            else:
+
+                if scan_dimensionality == 0:
+
+                    print('Integrated intensity:', self.int_results.integrated_intensities_time)
+
+                else:
+
+                    # Initializing results holder
+                    res_for_plot = np.zeros(tuple(scan_dimensions))
+
+                    # Fill results
+                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
+
+                        res_for_plot[scan_elem] = self.int_results.intensities_time[scan_elem]
+
+                    if scan_dimensionality == 1:
+
+                        plt.plot(scan_ranges[0], res_for_plot)
+                        plt.savefig('integrated_time_intensities.png', dpi=180)
+                        plt.close()
+
+                    elif scan_dimensionality == 2:
+
+                        z_max = np.amax(self.int_results.intensities_time)
+                        spec_fig = plt.figure(figsize=(6, 6))
+                        ax_def = spec_fig.add_subplot(1, 1, 1)
+
+                        palette = ax_def.pcolor(scan_ranges[1], scan_ranges[0],
+                                                res_for_plot,
+                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
+                                                cmap='hot_r', shading='nearest')
+
+                        ax_def.set_aspect('equal')
+                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
+                        spec_fig.savefig('integrated_time_intensities.png', dpi=180)
+                        plt.close(spec_fig)
+
+                    elif scan_dimensionality == 3:
+
+                        s1, s2, s3 = np.meshgrid(scan_ranges[0], scan_ranges[1], scan_ranges[2])
+                        res_field = mlab.pipeline.scalar_field(s1, s2, s3, res_for_plot)
+                        mlab.pipeline.volume(res_field, vmin=min(res_field), vmax=max(res_field))
+                        mlab.axes()
+                        mlab.savefig('integrated_time_intensities.png', dpi=180)
+                        mlab.close()
