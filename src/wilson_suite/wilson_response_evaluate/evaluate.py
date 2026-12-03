@@ -90,7 +90,7 @@ def evaluate_term_coeff_sumover(compl_term: 'CompiledTerm',
 
     idx_dict must fix every resonance label (compl_term.idx_nonsumm): these labels decide where
     the peak sits. Every label left out is summed over all modes (or over `modes`). The summed pieces all
-    sit at the same location, so adding them is safe.
+    sit at the same location.
 
     e.g. a term with resonance labels (a, b) and summation label c:
         {'a': 0, 'b': 1}  ->  f(0,1,0) + f(0,1,1) + ... + f(0,1,n_modes-1)
@@ -98,7 +98,6 @@ def evaluate_term_coeff_sumover(compl_term: 'CompiledTerm',
 
     avrg_tensor: the term's averaged part for every index set (calculate_avrg_tensor_einsum).
         None -> made here from polarization_linear_comb, which is then required.
-        build_contributions makes it once per term, so it is not made again for every resonance index set.
 
     returns (total, factors_by_index_set): each full index set mapped to its factors, e.g. for a = 0, b = 1,
     2 modes:
@@ -106,7 +105,6 @@ def evaluate_term_coeff_sumover(compl_term: 'CompiledTerm',
          ParameterSet({'a': 0, 'b': 1, 'c': 1}): {...}}
     keep_factors False -> factors_by_index_set is None. build_contributions does not keep them: each row would keep
         one dict per summed index set, e.g. 42 modes, one summation label: 42 dicts.
-        FeatureResult.factors_by_index_set computes them again for one row when they are asked for.
     """
     not_fixed = [i for i in compl_term.idx_nonsumm if i not in idx_dict]
     if not_fixed:
@@ -177,7 +175,7 @@ def evaluate_full_index_dict(compl_term: 'CompiledTerm', index_dict: dict,
     if NON_AVRG == 0.0:
         return 0.0, {'NON_AVRG': NON_AVRG, 'AVRG': AVRG}
 
-    # Evaluate VIBDIFF_TERMS (CompiledTerm splits the denominators once per term, not per index set)
+    # Evaluate VIBDIFF_TERMS
     extra_freqterms = compl_term.freq_pert_wf_diff
 
     VIBDIFF_TERMS = gap_denominator(extra_freqterms, index_dict, molsys_data, states_choice=states_choice, gaps=gaps)
@@ -201,12 +199,9 @@ def eval_non_avrg_per_indexdict(non_avrg_expr: 'PropsCollection',
 
     order of indices generally: a,b,c,... 
     E.g. in CFF tensor index tuple is (a,b,c)
-
-    Data is checked in MolSystemData.from_data_dict and build_contributions.
     """
     product_all = 1.
     
-    # names: made once per collection (PropsCollection.names), not once per index set
     for non_avrg_prop, triv_name in zip(non_avrg_expr, non_avrg_expr.names):
         # accessing values for non-averaged properties from data
         if non_avrg_prop.inds is None or len(non_avrg_prop.inds) == 0:
@@ -554,7 +549,7 @@ def build_contributions(terms: Sequence['CompiledTerm'], molsys_data: MolSystemD
     One warning lists the state pairs of the energy denominators with a gap below MIN_GAP, e.g.
     '0,1 - 0: 0.62 cm-1': a small gap makes its terms large. Only index sets that add to a coefficient count.
     Checks molsys_data first: the frequencies, the chosen states, and values for every property the terms use
-    (CompiledTerm.prop_names), however molsys_data was made (MolSystemData.from_output_file or from_data_dict).
+    (CompiledTerm.prop_names).
 
     returns (rows, zero), so that len(rows) + len(zero) == number of pairs:
         zero   - (term_id, params) with coeff == 0: no row, no location solved
@@ -579,7 +574,6 @@ def build_contributions(terms: Sequence['CompiledTerm'], molsys_data: MolSystemD
         for idxset in make_idx_sets(modes, sorted(term.idx_nonsumm)):
             ps = ParameterSet(idxset)
 
-            # no factors per index set: FeatureResult.factors_by_index_set computes them again when asked
             coeff, _ = evaluate_term_coeff_sumover(term, idxset, molsys_data, avrg_tensor=avrg_tensor,
                                                    keep_factors=False, states_choice=states_choice, modes=modes,
                                                    gaps=gaps)

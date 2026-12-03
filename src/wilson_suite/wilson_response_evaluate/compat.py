@@ -1,9 +1,8 @@
 """
-Adapter to wilson_derive as it is on main. One thing the refactor uses is not there:
-    term_to_str                         VibPerturbedTerm.to_str, which main does not have
+Functions the evaluator needs that wilson_derive does not have yet:
+    term_to_str                         VibPerturbedTerm.to_str
 
 Once derive has it, import it from there and delete this file.
-The translation to axes and derive itself are not used here: the evaluator takes terms already translated.
 """
 from typing import TYPE_CHECKING
 
