@@ -404,8 +404,14 @@ class SpectralIntegration:
         self.freq_pts, self.amplitudes_freq, self.intensities_freq, self.t_pts, self.amplitudes_time, self.intensities_time, self.integrated_intensities_time = self.__integrate_all_tasks()
 
         # TODO: Based on detector, here choose (possibly a subset) of the integration results to present as
-        #  self.detected_result
+        if self.detector.detection_method == 'freq':
+            self.detected_result = self.intensities_freq
 
+        elif self.detector.detection_method == 'time':
+            self.detected_result = self.intensities_time
+
+        elif self.detector.detection_method == 'int':
+            self.detected_result = self.integrated_intensities_time
 
     def __get_int_strategy(self):
         """

@@ -1,34 +1,10 @@
 from wilson_suite.wilson_derive.response_terms import VibPerturbedTerm
 from wilson_suite.wilson_experiment.indep_vars_and_axes import (
     IndependentVariableSet,
-    SignedPulseTuple,
     SpectralAxis,
-    SpectralAxisChoices,
     SpectralAxisSet,
+    SignedPulseTuple
 )
-
-
-# --------- SpectralAxis and related
-def show_valid_axis_combs(valid_axis_combs: list[SpectralAxisChoices], output=False):
-    text = []
-    
-    for i, phasematch_axchoices in enumerate(valid_axis_combs):
-        text.append(f'{i} -- axes choices for phase matching condition {phasematch_axchoices.phasematch_cond.pulses.pulse_refs}')
-        text.append(f'Independent variables are: {phasematch_axchoices.ind_vars.var_set}')
-        
-        for i, axchoice in enumerate(phasematch_axchoices.valid_axis_combs):
-            text.append(f"\nSpectralAxisSet {i} with axes:")
-            for ax in axchoice.axes:
-                text.append(f'---- {show_axis(ax, output=True)}')
-    if output:
-        return '\n'.join(text)
-    print('\n'.join(text))
-
-def show_axis(ax: SpectralAxis, output: bool = False):
-    text = f"SpectralAxis with label {ax.label} and var_set {ax.var_set.var_set}"
-    if output:
-        return text
-    print(text)
 
 # --------- VibPerturbedTerm and related
 def show_term_latex(term: VibPerturbedTerm, part_of_term: str | None = None, output=False):
@@ -61,7 +37,9 @@ def show_term_latex(term: VibPerturbedTerm, part_of_term: str | None = None, out
             return freqterms_str
     else:
         return coefficients_str + freqterms_str + properties_str + res_conditions_str
-    
+
+# FIXME: rm until EOF once tutorial, test data obtainment is done
+
 def make_SpectralAxisSet(axes_set_dict: dict[str,list[tuple]]) -> SpectralAxisSet:
     """
     axes_set_dict: {'A': [-1], 'B': [-1, 2]} - lists are sufficient here because each element of the list will be in a SignedPulseTuple

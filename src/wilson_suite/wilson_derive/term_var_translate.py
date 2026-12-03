@@ -2,7 +2,7 @@ import copy
 from wilson_suite.wilson_derive.response_terms import VibPerturbedTerm
 from wilson_suite.wilson_experiment.indep_vars_and_axes import SpectralAxisSet
 
-
+# FIXME: rm once tutorial files updated
 def find_pulse_id_tuples_as_axis_vars(id_tuple: tuple, axes: dict):
     """
     Attempt to express a linear combination of pulse IDs in terms of the given axes
@@ -69,6 +69,7 @@ def find_pulse_id_tuples_as_axis_vars(id_tuple: tuple, axes: dict):
                 ' an IR-range sum frequency.')
     raise AssertionError(err_str)
 
+# FIXME: rm once tutorial files updated
 def translate_one_term_to_axis_variables(term: VibPerturbedTerm, id_tuples_in_axis_vars: dict) -> VibPerturbedTerm:
     """
     Translate a term represented in terms of pulse IDs to be represented in terms of chosen axes
@@ -101,8 +102,8 @@ def translate_one_term_to_axis_variables(term: VibPerturbedTerm, id_tuples_in_ax
 
     return return_term
 
-# FIXME: Currently translating only for resonance conditions: If later using non-static pol props, then may
-# need extra handling for UV parts of that? Not sure
+
+# FIXME: rm once tutorial files updated
 def translate_terms_to_axis_variables(terms: list[VibPerturbedTerm], chosen_axis_set: SpectralAxisSet) -> list[VibPerturbedTerm]:
     """
     Translate terms represented in terms of pulse IDs to be represented in terms of chosen axes

@@ -24,18 +24,17 @@ class WilsonSimulation:
     system_data: A MolSystemData instance holding the molecular information needed to evaluate the terms derived to
     simulate the experiment
 
-    TODO: These are draft choices for the parameters - I think they will become a default way of specifying the setup
-     but it may be that some situations call for more detail
-
     states_choice: String: Regime for vibrational states in resonance conditions and perturbed wavefn difference terms:
     Should be either "harmonic" or "anharmonic"
 
     dynrange: Float or integer: Dynamic range for response amplitude evaluation
 
-    integration_resolution: Integer: A choice describing the resolution (units: cm^-1) to be used for a
-    time/freq series. The range would follow from the detector's detector_interval attribute, or if that is not
-    specified (or integrated detection) there would need to be an auto choice made (and registered) here. The grid
-    is by convention taken to have an origin at zero.
+    do_integration: Boolean: Do integration over pulse strengths (True) or not (calculating only response function(s))?
+
+    w_resolution: Integer: A choice describing the resolution (units: cm^-1) to be used for a time/freq series
+    (including for response functions). The range would follow from the detector's detector_interval attribute, or if
+    that is not specified (or integrated detection) there would need to be an auto choice made (and registered) here.
+    The grid is by convention taken to have an origin at zero.
 
     integration_style: String: A choice describing which style of integration will be used. Keeping in mind that other
     development may generalize this, the current span of options that the integrator might recognize are
@@ -77,15 +76,14 @@ class WilsonSimulation:
     states_choice: str
     dynrange: float | int
 
-    # FIXME: Consider wrapping these in an IntegrationSettings class or as an an instance of an Integrator
-    # class that yields the integration results in some form as a method
+    w_resolution: int | float = 2.0
 
-    integration_resolution: int | float
+    do_integration: bool = False
+
     integration_style: str = 'auto'
     n_dev_w_int: float | int = 5.0
-
     # This dynamic range is w.r.t. amplitudes and can roughly be considered as sqrt(resulting dynrange w.r.t. intensities)
-    integration_skip_rsp_dynrange = 30
+    integration_skip_rsp_dynrange = 100
 
     def __post_init__(self):
 
@@ -101,11 +99,19 @@ class WilsonSimulation:
         # Call evaluator and get/organize return class instances
         self.rsp_results, self.rsp_maxes = self.__get_response_function_elements()
 
+        # TODO: The "skip ranges" data is mainly relevant for integration but is not very demanding to calculate:
+        #  Consider putting this inside the do_integration clause
         # Evaluate response result and characterize/categorize zero intervals
         self.rsp_skip_ranges = self.__find_rsp_skip_ranges()
 
-        # Integrator run; get main return data and diagnostics
-        self.int_results = self.__get_integrated_results()
+        if self.do_integration:
+
+            # Integrator run; get main return data and diagnostics
+            self.int_results = self.__get_integrated_results()
+
+        else:
+
+            self.int_results = None
 
     def __get_integration_ranges_and_pulse_banks(self):
         """
@@ -233,8 +239,6 @@ class WilsonSimulation:
 
         rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
-
-
 
         # FIXME: Using a trivial lineshape parameter for testing
         # TODO: Make this be passed to WilsonSimulation with a default
