@@ -126,7 +126,7 @@ class VibStatesData:
     """
     Holds the vibrational states of one state set (e.g. the harmonic states), looked up by label.
     VibDiff computes the energy differences.
-    The energies count from the ground state ('zero'). Checked for every state set, however it is made:
+    The energies count from the ground state ('zero'). Checks in __post_init__:
         a ground state, if given, must be at 0 cm-1 (ValueError); without one, it is added at 0
         no two states share a label (ValueError), e.g. the data keys ('0', '1') and ('1', '0'): both '0,1'
         a state with quanta at or below 0 cm-1 gives a warning (UserWarning)
@@ -210,8 +210,7 @@ class VibDiff:
 
     @classmethod
     def from_quanta(cls, left_q, right_q, index_dict, vibstates_data: 'VibStatesData') -> 'VibDiff':
-        """Same as from_symbolic, but from quanta labels instead of a VibDiffTerm —
-        so callers holding a ResCondKey don't need a derive object."""
+        """Same as from_symbolic, but from quanta labels instead of a VibDiffTerm."""
 
         ll = make_state_label(index_dict[q] for q in left_q)
         rl = make_state_label(index_dict[q] for q in right_q)
@@ -241,8 +240,8 @@ class MolSystemData:
                     states[states_choice]. 'anharmonic' holds the file's states, or wilson's own after
                     from_output_file(..., wilson_regime=...) or with_wilson_anharmonic_states;
                     VibStatesData.regime says which.
-                    'harmonic' and 'anharmonic' differ, e.g. in 272 of 340 formaldehyde coefficients of the
-                    14 EVV terms.
+                    'harmonic' and 'anharmonic' give different state energies, so the choice
+                    changes the results.
     The evaluator does not read the other fields: name (a label), eigenvecs (the normal modes; from_output_file
     does not read them), natoms, geo, geo_extra, linear, data_origin (where the data comes from).
     """
@@ -259,7 +258,7 @@ class MolSystemData:
 
     def __post_init__(self):
         """
-        Checks that the fields fit together, however the data is built, with every problem in one ValueError:
+        Checks that the fields fit together, with every problem in one ValueError:
             eigenvals  a dict with the modes 0 .. n-1 as keys: n modes; every frequency above 0 cm-1
             mol_props  each name has a layout in PROP_LAYOUT; each array with values has the shape that its layout
                        and n give, and is symmetric in its mode indices (not coriolis)
@@ -339,8 +338,7 @@ class MolSystemData:
                        data_origin: DataOriginInfo | None = None,
                        name: str = 'from_data_dict') -> 'MolSystemData':
         """
-        Build a MolSystemData from a data dict already read. Reads no file and computes nothing;
-        from_output_file calls this.
+        Build a MolSystemData from a data dict already read. Reads no file and computes nothing.
 
         data_dict   {data name: values}, e.g. {'nc_sqrt_eigval': {0: 2878.7, ...}, 'cff': ..., 'harmonic_states': ...}
         prop_names  the properties to take from data_dict, e.g. ['polgrad', 'cff']. A name data_dict lacks is no
@@ -540,7 +538,7 @@ class MolPropsCollection:
     def fill_from(self, data_dict: dict):
         """Load obtained data into each property's .vals."""
         for p in self.properties:
-            # resets values, because props in collection should be from the same source
+            # resets values, because properties in a collection should be from the same source
             p.vals = None
             if p.trivial_name in data_dict:
                 p.vals = data_dict[p.trivial_name]

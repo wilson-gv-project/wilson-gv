@@ -14,11 +14,9 @@ def compute_vpt2_states(props: MolPropsCollection,
                         regime: str,
                         exclude_modes: list) -> tuple[list[VibState], dict]:
     """
-    Basically a wrapper for analyser; passes data to anharm_corr_energies where analysis happens...
-        then puts into list[VibState] form.
-    This way it is more clean
+    Wilson's own VPT2 states: the levels of anharm_corr_energies, as VibStates.
 
-    returns self.states for VibAnaSetup, and states are list[VibState]
+    returns (states, diagnostics); each state has one key, e.g. {('0', '1'): 1.0}, and state_label ''
 
     props: needs values for VPT2_INPUT_KEYS; a missing one raises ValueError
     regime: a key of VPT2_REGIMES, e.g. 'GVPT2'; another raises ValueError
@@ -83,7 +81,6 @@ def compute_vpt2_states(props: MolPropsCollection,
     for st, energy in all_states_corr.items():
         if excluded.intersection(st):
             continue
-        # if len(st) <= max_state_lvl: # ?
         # TODO: Exclusion based on freq cutoff
         # FIXME: Change to integer indexing - in s dict?
         vibstates.append(VibState(harm_quanta_coeffs={st: 1.0}, energy=energy))

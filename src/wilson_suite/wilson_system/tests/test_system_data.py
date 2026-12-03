@@ -483,6 +483,6 @@ def test_from_output_file_extra_keys_never_collide_with_property_names():
     One of the two would hold wrong numbers, and nothing would raise an error.
 
     So the test checks that no name in PROP_LAYOUT, which holds every property name the data can have, is one of
-    FREQUENCY_AND_STATE_KEYS. No name clashes today; the test fails if a new name ever does.
+    FREQUENCY_AND_STATE_KEYS.
     """
     assert set(FREQUENCY_AND_STATE_KEYS).isdisjoint(PROP_LAYOUT)

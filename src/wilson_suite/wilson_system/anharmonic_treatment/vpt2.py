@@ -1,5 +1,5 @@
 """
-Documentation and tests will be added in the future PR, also style imporvements
+VPT2 corrections to the vibrational energy levels, for the regimes in VPT2_REGIMES.
 """
 import numpy as np
 import copy
@@ -14,14 +14,12 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
                          list2exclude):
     """
     Takes in cm-1 unit for all the arguments:
-    UPD! harmonic_energies is a dictionary - parserObj.fundamentals_harmonic_int
-
         harmonic_energies, cubic_forcefield, quartic_forcefield, rotational_constant, coriolis_constant(unit?)
-        (nmodes,);   (nmodes, nmodes, nmodes);   (nmodes, nmodes, nmodes, nmodes);   [x,y,z];   (nmodes, nmodes)
+        {mode: freq};   (nmodes, nmodes, nmodes);   (nmodes, nmodes, nmodes, nmodes);   [x,y,z];   (3, nmodes, nmodes)
 
     anharmonic_type: a key of VPT2_REGIMES, e.g. 'GVPT2'
     returns:
-        fundamental, overtones, combotones, over3q, combo3q
+        (fundamental, overtones, combotones, over3q, combo3q), fermi_resonance
     """
     do_resonance_checks, do_variational_correction = VPT2_REGIMES[anharmonic_type]
 
@@ -40,19 +38,16 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
     if fermi_resonance: # if not an empty list
         logger.debug(f'Fermi resonances identified - {len(fermi_resonance)}: {fermi_resonance}')
 
-    # selecting resonances fermi_resonance = [fermi_resonance[0]]
     X, X_cubic, X_quartic, X_coriolis = get_X(harmonic_energies, cubic_forcefield, quartic_forcefield,
                                               rotational_constant, coriolis_constant, do_resonance_checks,
                                               fermi_resonance, original_len_ene)
 
 
     funds_corrections = np.zeros((original_len_ene))
-    # for i in range(len(harmonic_energies)):
     for i in harmonic_energies:
         fundamental[i] += harmonic_energies[i] + 2 * X[i][i]
 
         fscr = 0
-        # for j in range(len(harmonic_energies)):
         for j in harmonic_energies:
             if j != i:
                 fscr += 0.5 * X[i][j]
@@ -65,7 +60,6 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
     over3q_corrections = np.zeros((original_len_ene))
     combo3q_corrections = np.zeros((original_len_ene, original_len_ene, original_len_ene))
 
-    # for i in range(len(harmonic_energies)):
     for i in harmonic_energies:
         overtones[i] += 2 * fundamental[i] + 2 * X[i][i]
         overtones_corrections[i] += 2 * X[i][i]
@@ -73,10 +67,8 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
         over3q[i] += 3 * fundamental[i] + 6 * X[i][i]
         over3q_corrections[i] += 6 * X[i][i]
 
-        # for j in range(len(harmonic_energies)):
         for j in harmonic_energies:
             if i == j:
-                # for k in range(len(harmonic_energies)):
                 for k in harmonic_energies:
                     if k != i:
                         combo3q[i][i][k] += 2 * fundamental[i] + 2 * X[i][i] + fundamental[k] + 2 * X[i][k]
@@ -86,7 +78,6 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
                 combotones[i][j] += fundamental[i] + fundamental[j] + X[i][j]
                 combotones_corrections[i][j] += X[i][j]
 
-                # for k in range(len(harmonic_energies)):
                 for k in harmonic_energies:
                     if k == i or k == j:
                         continue
@@ -106,15 +97,12 @@ def anharm_corr_energies(harmonic_energies, cubic_forcefield, quartic_forcefield
 
 def identify_fermi(harmonic_energies, cubic_forcefield, do_resonance_checks):
     """
-    UPD! harmonic_energies is a dictionary - parserObj.fundamentals_harmonic_int
-
+    harmonic_energies: {mode: frequency in cm-1}, without the excluded modes
     """
     fermi_resonance = []
-    # for i in range(len(harmonic_energies)):
     for i in harmonic_energies:
         vi = harmonic_energies[i]
 
-        # for k in range(len(harmonic_energies)):
         for k in harmonic_energies:
             vk = harmonic_energies[k]
             kiik = cubic_forcefield[i][i][k]
@@ -122,12 +110,11 @@ def identify_fermi(harmonic_energies, cubic_forcefield, do_resonance_checks):
             if isfermi and do_resonance_checks:
                 fermi_resonance = add_fermi_resonance(fermi_resonance, [k, i, i, True])
 
-        # attention
+        # range(i) also gives the excluded modes: skip them
         for j in range(i):
             if j in harmonic_energies:
                 vj = harmonic_energies[j]
 
-                # for k in range(len(harmonic_energies)):
                 for k in harmonic_energies:
                     vk = harmonic_energies[k]
                     kijk = cubic_forcefield[i][j][k]
@@ -246,8 +233,7 @@ def get_X(harmonic_energies, cubic_forcefield, quartic_forcefield,
           rotational_constant, coriolis_constant, do_resonance_checks, fermi_resonance,
           original_len_ene):
     """
-    UPD! harmonic_energies is a dictionary - parserObj.fundamentals_harmonic_int
-
+    harmonic_energies: {mode: frequency in cm-1}, without the excluded modes
     """
     modes = sorted(harmonic_energies.keys())
     freq = harmonic_energies
@@ -328,38 +314,23 @@ def is_fermi_resonance_c4(delta, cubic_force_ijk, i_is_j):
     fermi_threshold = 50.0
     martin_threshold = 1.0
 
-    if abs(delta) <= fermi_threshold: # in FR should be less than 200 cm-1
+    if abs(delta) <= fermi_threshold: # in FR should be less than 50 cm-1
         if i_is_j:
             martin_parameter = cubic_force_ijk**4/(256.0*delta**3)
-            # print('martin_parameter', abs(martin_parameter), abs(martin_parameter) >= martin_threshold, martin_threshold)
             if abs(martin_parameter) >= martin_threshold: # in FR should be greater than 1 cm-1
                 fermi = True
-                # print(abs(delta), fermi_threshold)
-                # print(abs(martin_parameter), martin_threshold)
             else:
                 fermi = False
         else:
             martin_parameter = cubic_force_ijk**4/(64.0*delta**3)
             if abs(martin_parameter) >= martin_threshold:
                 fermi = True
-                # print(abs(delta), fermi_threshold)
-                # print(abs(martin_parameter), martin_threshold)
             else:
                 fermi = False
 
     return fermi
 
 def add_fermi_resonance(total_list, new_element):
-    # i = new_element[0]
-    # j = new_element[1]
-    # k = new_element[2]
-    # l = new_element[3]
-    #
-    # j, k = sorted([j, k])
-    # new_element[0] = i
-    # new_element[1] = j
-    # new_element[2] = k
-    # new_element[3] = l
     if new_element not in total_list:
         total_list.append(new_element)
 
@@ -402,9 +373,8 @@ def adjust_for_fermi_resonance(fundamental, overtones, combotones, over3q, combo
             V[x_matrix_position(j, k, num_modes)][i] = V[i][x_matrix_position(j, k, num_modes)]
 
     # V is symmetric: each coupling above is written twice, at V[r][c] and at V[c][r].
-    # So eigh fits: numpy's eigensolver for symmetric matrices, with real results.
     # eigh reads only the lower triangle of V.
-    # The order of the eigenvalues does not matter: the loop below picks, for each state,
+    # The loop below picks, for each state,
     # the unused eigenvector with the largest |component| on that state.
     eigenvalue, eigenvector = np.linalg.eigh(V)
 
@@ -463,11 +433,6 @@ def get_vpt2_corrected_levels(parsed_data, vpt2settings, list2exclude=None, prin
     if list2exclude is None:
         list2exclude = []
 
-    # if parserObj.DD11 or parserObj.DD13 or parserObj.DD22:
-    #     print("Warning: found Darling-Dennison resonances_args in data:")
-    #     print(f"DD 1-1: {parserObj.DD11}")
-    #     print(f"DD 2-2: {parserObj.DD22}")
-    #     print(f"DD 1-3: {parserObj.DD13}")
 
     one = {k: v for k,v in parsed_data.vib_states.anharmonic_states.items() if len(k) == 1}
     two = {k: v for k,v in parsed_data.vib_states.anharmonic_states.items() if len(k) == 2}
@@ -484,25 +449,10 @@ def get_vpt2_corrected_levels(parsed_data, vpt2settings, list2exclude=None, prin
     # list, not associated to normal mode indices
 
     # corrected_levels : funds, over2q, combo2q, over3q, combo3q
-    # corrected_levels = anharm_corr_energies(upd_harmonic_energies,
     corrected_levels, fermi_resonance = anharm_corr_energies(parsed_data.vib_states.fundamentals_harmonic_int,
                                                              cff_cm_1, qff_cm_1, rot_c, cor_c,
                                                              vpt2settings['anharmonic_type'], list2exclude)
-    # print(corrected_levels)
-    # exit()
     all_states_corr = {}
-    # for k, v in parsed_data.vib_states.anharmonic_states.items():
-    #     t1 = tuple([int(i) for i in k])
-    #     if len(t1)==1:
-    #         all_states_corr[k] = corrected_levels[0][t1]
-    #     elif len(t1)==2 and t1[0]==t1[1]:
-    #         all_states_corr[k] = corrected_levels[1][t1[0]]
-    #     elif len(t1)==2 and t1[0]!=t1[1]:
-    #         all_states_corr[k] = corrected_levels[2][t1]
-    #     elif len(t1)==3 and t1[0]==t1[1]==t1[2]:
-    #         all_states_corr[k] = corrected_levels[3][t1[0]]
-    #     else:
-    #         all_states_corr[k] = corrected_levels[4][t1]
 
 
     for i in range(len(parsed_data.vib_states.fundamentals_harmonic_int)):
@@ -515,8 +465,6 @@ def get_vpt2_corrected_levels(parsed_data, vpt2settings, list2exclude=None, prin
                 all_states_corr[tuple([str(el) for el in sorted([i, j])])] = corrected_levels[2][i, j]
 
             for k in range(len(parsed_data.vib_states.fundamentals_harmonic_int)):
-                # if i==0 and j==0 and k==0:
-                #     print('jhello')
                 if i == j == k:
                     all_states_corr[tuple([str(i), str(i), str(i)])] = corrected_levels[3][i]
                 else:
