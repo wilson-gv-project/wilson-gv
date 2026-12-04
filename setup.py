@@ -6,6 +6,7 @@ setup(
     author="Your Name",
     author_email="your.email@example.com",
     url="https://github.com/your-repo",  # Replace with your repo URL
+    license_expression="LGPL-3.0-or-later",
     packages=find_packages(where="src"),
     package_dir={"": "src"},
     package_data={"wilson_suite": ["data_for_tests/**/*"]},

@@ -7,8 +7,6 @@
             "name": "Ringholm, Magnus"
         }
     ],
-    "license": {
-        "id": "LGPL 3.0"
-    },
+    "license": "lgpl-3.0-or-later",
     "title": "Wilson-GV: smth"
 }
