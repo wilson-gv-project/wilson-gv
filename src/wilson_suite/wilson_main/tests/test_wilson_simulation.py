@@ -24,7 +24,7 @@ def test_wilson_simulation():
     data_origin = DataOriginInfo(source_type='gaussian',
                                  base_file_loc=f'{SUITE_ROOT}/data_for_tests/g16_formaldehyde_B3LYPcc_pVQZ.out')
 
-    molsys_data = MolSystemData.load(data_origin, sim_core.props.names())
+    molsys_data = MolSystemData.from_output_file(data_origin, sim_core.props.names())
 
     wilson_sim = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic', do_integration=True,
                                   dynrange=1000, w_resolution = 10.0, integration_style = 'auto', n_dev_w_int = 4.0)

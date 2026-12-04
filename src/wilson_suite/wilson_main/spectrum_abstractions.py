@@ -30,23 +30,6 @@ class SpectralAxis:
 			raise TypeError('SpectralAxis needs freq_vars to be a dictionary like {freq label 1 in this axis: coeff, ...}')
 
 
-# simply copying old sketch for now
-class SpectralAxisAdvanced:
-	"""
-	Class to represent an "advanced" spectral axis (involving e.g. variation of experiment parameters
-	or possibly other attributes). Not yet implemented.
-	"""
-
-	def __init__(self):
-
-		pass
-
-# Return all grid points as tuples
-#def yield_grid_points(grid_cfg: SpectralGridCfg):
-#    pass
-
-# Other yield methods? Discuss needs
-
 # Fixme: Have this be just SpectralGrid to replace
 # HACKATHON TASK: Settle all details related to this as to be used in intensities after refresher look at intensities
 @dataclass
@@ -58,34 +41,6 @@ class SpectralGridCfg:
     increased_res_regions: list # One entry per region,
     # region def: [[axis starts], [n points wrt base resolution], detail level (integer or power or 2)]
 
-
-def is_axis_cfg_valid(axis_cfg, valid_cfgs):
-
-    # TODO: Make canonical sorting before checking if in
-    if not axis_cfg in valid_cfgs:
-        return False
-
-    return True
-'''
-# FIXME: RM for now
-# Holds an axis definer and a grid
-# Comment: "Frame" suggests 2D but not actually limited to that
-# FIXME: Settle organization of axis check, (default) use of canonical axes, (default?) grid choices
-@dataclass
-class SpectralFrame:
-
-    axes: dict # dict of SpectralAxis instances
-    grid: SpectralGridMultires
-
-    def __post_init__(self, valid_axes):
-
-        for i in self.axes:
-            if not isinstance(self.axes[i], SpectralAxis):
-                raise TypeError("Values of axes dict should be SpectralAxis instances")
-
-        if not is_axis_cfg_valid(self.axes, valid_axes):
-            raise AssertionError("Axis choice does not correspond to valid set")
-'''
 
 
 
@@ -208,47 +163,6 @@ class SpectralGrid:
 
 		pass
 
-
-@dataclass
-class EvaluationVariable:
-	"""
-	Like SpectralAxis, but a range for an independent variable of the response function (frequency variable)
-
-	range_style: 'uniform' or 'custom'
-	"""
-	range_style: str
-	start: float = None
-	end: float = None
-	n_pts: int = None
-	spacer: float = None
-	custom_range: list|np.ndarray = None
-
-	def __post_init__(self):
-		"""
-		dealing with one range at the time seems to be more clean
-		"""
-		
-		if self.range_style == 'custom':
-			raise NotImplementedError('Custom range style is not yet supported')
-		
-		elif self.range_style == 'uniform':
-			
-			if (self.n_pts is None) and (self.spacer is None):
-				raise AssertionError('For a uniform setup, either a spacer or a n_pts dictionary must be specified')
-
-			if (self.n_pts is not None) and (self.spacer is not None):
-				raise AssertionError('Only one of the arguments n_pts and spacer may be specified')
-			
-			if self.n_pts is not None:
-				self.spacer = (self.end - self.start)/(self.n_pts + 1)
-				self.range = np.linspace(self.start, self.end, self.n_pts)
-
-			elif self.spacer is not None:
-
-				self.n_pts = int((self.end - self.start)/self.spacer + 1)
-				if self.end != self.start + self.spacer*(self.n_pts - 1):
-					logger.info(f'NOTE: Axis defined end {self.end} not precisely at spacer increment of start')
-				self.range = np.arange(self.start, self.end, self.spacer)
 
 
 @dataclass
