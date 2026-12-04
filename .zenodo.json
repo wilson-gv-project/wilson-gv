@@ -1,10 +1,12 @@
 {
     "creators": [
         {
-            "name": "Le, Vanda"
+            "name": "Le, Vanda",
+            "orcid": "0009-0000-2742-1540"
         },
         {
-            "name": "Ringholm, Magnus"
+            "name": "Ringholm, Magnus",
+            "orcid": "0000-0002-3208-3627"
         }
     ],
     "license": "lgpl-3.0-or-later",
