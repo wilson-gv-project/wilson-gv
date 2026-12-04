@@ -200,8 +200,8 @@ class WilsonSimulation:
                     for p in curr_freq_ranges_raw:
 
                         curr_freq_ranges.append(
-                            [self.integration_resolution * floor(p[0] / self.integration_resolution),
-                             self.integration_resolution * ceil(p[1]/ self.integration_resolution)]
+                            [self.w_resolution * floor(p[0] / self.w_resolution),
+                             self.w_resolution * ceil(p[1]/ self.w_resolution)]
                         )
 
                     # Register the individual (scan-point specific) ranges
@@ -269,7 +269,7 @@ class WilsonSimulation:
                 axis_translation[ tuple([i + 1 for i in range(acc + ocmpi[1][ax])] )] = copy.deepcopy(ax_comb_ref)
 
                 points_this_axis = int(round((self.int_ranges_coll[ocmpi][ax][1] - self.int_ranges_coll[ocmpi][ax][0])
-                                             / self.integration_resolution)) + 1
+                                             / self.w_resolution)) + 1
 
                 # Window boxes snap to overall grid by the range construction
                 axis_points[cap_alpha_labels[ax]] = np.linspace(self.int_ranges_coll[ocmpi][ax][0], self.int_ranges_coll[ocmpi][ax][1], points_this_axis)
@@ -444,7 +444,7 @@ class WilsonSimulation:
                                           self.pulse_banks_scan,
                                           self.rsp_results,
                                           self.rsp_skip_ranges,
-                                          self.integration_resolution,
+                                          self.w_resolution,
                                           self.integration_style)
 
         return int_results
