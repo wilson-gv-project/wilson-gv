@@ -1,23 +1,22 @@
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
+
 setup(
-    name="wilson_suite",  # The overall package name
+    name="wilson_suite",
     version="0.1.0",
-    description="A suite of tools for Wilson project.",
-    author="Your Name",
-    author_email="your.email@example.com",
-    url="https://github.com/your-repo",  # Replace with your repo URL
+    description="Simulation of vibrational wave-mixing spectroscopy under detuning from electronic resonance",
+    author="Vanda Le, Magnus Ringholm",
+    url="https://github.com/wilson-gv-project/wilson-gv",
     license_expression="LGPL-3.0-or-later",
     packages=find_packages(where="src"),
     package_dir={"": "src"},
     package_data={"wilson_suite": ["data_for_tests/**/*"]},
     include_package_data=True,
     install_requires=[
-        # Add your dependencies here
+        "numpy",
+        "scipy",
+        "matplotlib",
+        "CQCParse @ git+https://github.com/wilson-gv-project/CQCParse.git@v0.1.0",
     ],
-    extras_require={
-        "dev": [
-            # Add development dependencies here
-        ]
-    },
-    python_requires=">=3.7",
+    extras_require={"dev": ["pytest"]},
+    python_requires=">=3.12",
 )
