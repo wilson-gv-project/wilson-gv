@@ -383,8 +383,9 @@ def calculate_avrg_tensor_einsum(avrg_expression: 'PropsCollection',
     #        values[a, b, c] = sum over I, J, K, L of  polgrad[b, I, L] * dipgrad[a, J] * dipgrad[c, K] * W[I, J, K, L]
     #    For one (a, b, c), this is the sum in make_avrg_einsum_subscripts: one product per recipe key, times
     #    its coefficient.
-    #    optimize=True: numpy multiplies two arrays at a time, in a cheap order, instead of one loop over all
-    #    7 letters. Only the order of the additions changes, so the result is the same up to rounding.
+    #    optimize=True: numpy multiplies two arrays at a time, in an order it picks to need fewer
+    #    operations than one loop over all 7 letters. Only the order of the additions changes,
+    #    so the result is the same up to rounding.
     return AvrgTensor(labels, np.einsum(subscripts, *operands, W, optimize=True))
 
 
