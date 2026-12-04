@@ -1,11 +1,11 @@
 """
 1D and 2D spectra:
     plot_spectrum(intensity, grid, ...)   any intensity array on a grid
-    plot_rsp_func(spec, ...)              the new evaluator's result (EvalRspResult, wilson_response_evaluate):
+    plot_rsp_func(spec, ...)              an EvalRspResult from spectrum_on_grid:
                                           plot_spectrum of |spec.amplitude|^2 on spec.mesh
     plot_feature_boxes(ax, spec)          the outline of each feature's box on a plot of spec
-Both show intensity / top, from 1 / dynrange to 1 on a log scale; top: the largest intensity, or reference_max
-(spectra on one shared scale).
+plot_spectrum and plot_rsp_func show intensity / top, from 1 / dynrange to 1 on a log scale;
+top: the largest intensity, or reference_max (spectra on one shared scale).
     1D  a line; y axis log
     2D  filled contours: nlevels log-spaced levels; magma; below the lowest level: the axes' background;
         above the top level: over_color; colorbar ticks as fractions of the top, 2 significant digits
@@ -41,7 +41,7 @@ def plot_spectrum(intensity: np.ndarray, grid: dict[str, np.ndarray], *,
     intensity      1D or 2D, real, e.g. abs(amplitude)**2, in au. Values <= 0 count as below the lowest level.
     grid           one entry per dimension of intensity, each a full array of the grid points with intensity's
                    shape: 1D the points themselves; 2D e.g. np.meshgrid(a_points, b_points, indexing='ij'),
-                   EvalRspResult.mesh or the old spec_eval_setup.grid
+                   or EvalRspResult.mesh
     dynrange       the plot's dynamic range, top / lowest intensity shown, e.g. 500. For a spectrum from
                    spectrum_on_grid with a box_rule, use the rule's dynrange: with a larger one the plot shows
                    where the boxes cut the tails.
@@ -109,7 +109,7 @@ def plot_spectrum(intensity: np.ndarray, grid: dict[str, np.ndarray], *,
 
 def plot_rsp_func(spec: 'EvalRspResult', *, dynrange: float, boxes: bool = False, **options):
     """
-    The new evaluator's spectrum (spectrum_on_grid), 1D or 2D: plot_spectrum of |spec.amplitude|^2 on
+    A 1D or 2D spectrum from spectrum_on_grid: plot_spectrum of |spec.amplitude|^2 on
     spec.mesh.
         fig, ax, contour, cbar = plot_rsp_func(spec, dynrange=500.)
     boxes    also outline each feature's box (plot_feature_boxes, default look)

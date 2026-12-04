@@ -1,7 +1,7 @@
 """
 Tests for render/plot_spectrum.py.
     plot_spectrum(intensity, grid, ...)   plots a 1D or 2D intensity array on a grid
-    plot_rsp_func(spec, ...)              plots an EvalRspResult (the new evaluator's result)
+    plot_rsp_func(spec, ...)              plots an EvalRspResult, the result of spectrum_on_grid
 
 The toy spectrum
     One peak at (A0, B0). Default peak height: 100 au (atomic units).
@@ -11,7 +11,7 @@ The toy spectrum
         A - A0 = 0   ->  1
         A - A0 = 3   ->  1/2
         A - A0 = 9   ->  1/10
-    The formula is simple, so each test can work out its expected numbers by hand.
+    Each test works out its expected numbers by hand from this formula.
 
 What plot_spectrum shows
     1. It divides the intensity by a "top" value: the max, or reference_max if given.

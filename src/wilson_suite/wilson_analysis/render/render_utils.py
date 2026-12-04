@@ -7,7 +7,7 @@ class NormalizationType(Enum):
     """
     # LOG_RATIO: log10(x)/log10(max)
     # Shows relative order of magnitude
-    # Example: 0.5 means halfway between min and max in log scale
+    # Example: max = 100, x = 10 gives 0.5
 
     # DECIBEL: 10 * log10(x/max)
     # Standard intensity scale in spectroscopy
@@ -31,11 +31,11 @@ class NormalizationType(Enum):
 
 @dataclass
 class PlotConfig:
-    """Configuration for plot styling"""
+    """Configuration for plot styling."""
     figsize: Tuple[int, int] = (35, 45)
     label_fontsize: int = 25
     font_dict: Dict[str, Any] = field(default_factory=lambda: {'size': 20})
-    colormap: str = 'magma'  # Better contrast colormap
+    colormap: str = 'magma'
     saturation_color: str = '#FF00FF'
     dpi: int = 250
     tick_step: float = 200.0  # Step size for both axes ticks
@@ -53,7 +53,7 @@ class PlotConfig:
     colorbar_padding: float = 0.01  # Padding between colorbar and plot
     show_top_ticks: bool = False
     show_right_ticks: bool = False
-    x_tick_rotation: float = 45  # Add this line for configurable rotation
+    x_tick_rotation: float = 45
     colormap_spacing: str = "log"  # Options: "log", "linear"
 
     def __post_init__(self):
