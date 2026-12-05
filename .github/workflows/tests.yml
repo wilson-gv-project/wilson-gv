@@ -25,12 +25,9 @@ jobs:
       - name: Create environment
         run: uv venv --python ${{ matrix.python-version }}
 
-      # setup.py lists no dependencies, so they are named here
       - name: Install dependencies
         run: |
-          uv pip install "CQCParse @ git+https://github.com/wilson-gv-project/CQCParse.git@1cd7f3a13d466cc9e7279d0a9ef052b4bfa38629" \
-            numpy scipy matplotlib pytest
-          uv pip install .
+          uv pip install ".[dev]"
 
       - name: Run tests
         run: uv run --no-project pytest src tests -q
