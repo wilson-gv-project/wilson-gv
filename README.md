@@ -83,7 +83,8 @@ Parts of Wilson-GV were written with help from an LLM (Claude Code, by Anthropic
   edited by hand.
 
 The authors chose the design, reviewed the LLM's output, and are responsible for all code and text.
-@wlevand's docstring and comment lines were read and checked by hand.
+@wlevand's docstring and comment lines in @wlevand's packages (wilson_response_evaluate, wilson_system,
+wilson_analysis) were read and checked by hand.
 
 If you use an LLM for a contribution, say so in the pull request, and say which parts.
 
