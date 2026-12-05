@@ -34,10 +34,6 @@ While some core functionality of Wilson is still under development, the list of 
 - Data from Gaussian 16 and CFOUR output files, read through `CQCParse`.
 - Plots: 1D and 2D spectra on a log intensity scale.
 
-### Workflow
-
-🚧 empty
-
 ### ❓ Scopes - symbolic vs numerical [Symbolic and numerical parts]
 
 ![alt text](docs/images/2scopes_wilson.png)
