@@ -1,9 +1,14 @@
+# Adapted from SpectroscPy (anharmonic.py, resonance_checks.py), https://gitlab.com/kdu002/SpectroscPy,
+# by K. O. H. M. Dundas, M. Ringholm, Y. Cornaton and B. Ofstad. LGPL-3.0-or-later.
+# Modified by V. Le, 2024-2026.
 """
 VPT2 corrections to the vibrational energy levels, for the regimes in VPT2_REGIMES.
 """
-import numpy as np
 import copy
 import logging
+
+import numpy as np
+
 logger = logging.getLogger("wilson."+__name__)
 
 # Each VPT2 regime -> (resonance checks, variational correction)
