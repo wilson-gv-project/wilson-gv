@@ -7,9 +7,6 @@ From derive's terms to compiled terms: the symbolic side, no molecular data.
 
   holds: PropsCollection, FreqTermsCollection, ResCondKey, ResonanceMotif, generate_LHS_motif, ParameterSet,
          ResLocPoint, split_props, CompiledTerm
-
-The only module of the package (tests not counted) that imports wilson_derive at run time:
-PolProp, ResonanceCondition and VibDiffTerm from wilson_derive.abstractions.
 """
 
 import copy
@@ -89,7 +86,7 @@ class PropsCollection:
         The trivial name of each property, in order, one per property (a name twice if the property is there twice),
             e.g. polgrad[b] * dipgrad[a] * dipgrad[c] -> ('polgrad', 'dipgrad', 'dipgrad')
         The name picks the data array the property reads: geometric derivative order (dord) and number of field
-        operators (ops). Made once per collection: the evaluation reads the names for every index set.
+        operators (ops).
         """
         return tuple(prop_trivname(ord_geo=p.dord, ord_el=len(p.ops)) for p in self.props)
 
@@ -266,8 +263,7 @@ def generate_LHS_motif(motif: ResonanceMotif,
     `axes` (sorted). Axes the motif does not mention get an all-zero column. An entry is minus the axis
     sign in pf (see the loop), e.g. for the pf above, in that order: axes ('A', 'B'), matrix [[1, 0], [0, -1]].
     raises ValueError if `axes` misses an axis of the motif, e.g. axes ('A',) for pf ('B',).
-    Reads only the axes (pf) of the conditions, not the states, so CompiledTerm.from_VibPertTerm can check
-    a motif without molecular data.
+    Reads only the axes (pf) of the conditions, not the states: no molecular data needed.
     """
     motif_axes = motif.get_max_different_freq_axes()
     all_axes = tuple(sorted(motif_axes if axes is None else set(axes)))
@@ -473,8 +469,7 @@ class CompiledTerm:
     @cached_property
     def all_props(self) -> PropsCollection:
         """
-        The averaged and the non-averaged properties together, e.g. for building the data request.
-        Made once per term: a new PropsCollection deepcopies its properties.
+        The averaged and the non-averaged properties together.
         """
         return PropsCollection([*self.avrg_props, *self.non_avrg_props])
 
@@ -483,8 +478,6 @@ class CompiledTerm:
         """The trivial names of the term's properties, each once, e.g. ('polgrad', 'dipgrad', 'cff')."""
         return tuple(dict.fromkeys(self.all_props.names))
 
-    # The two kinds of denominator, split once per term and kept: evaluate_full_index_dict reads them for every
-    # index set, and each split makes a new FreqTermsCollection (a deepcopy).
     @cached_property
     def freq_vibenedenom(self) -> FreqTermsCollection:
         """The 1/omega denominators (is_pert_wf_diff False), e.g. 1/omega_a: omega from the Hessian eigenvalues."""

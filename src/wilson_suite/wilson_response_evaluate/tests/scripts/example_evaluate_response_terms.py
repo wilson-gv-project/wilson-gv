@@ -61,8 +61,8 @@ def main():
         values = [f.location[ax] for f in result.features]
         print(f'  features on {ax}: {min(values):8.1f} .. {max(values):8.1f} cm-1')
 
-    # 4. the spectrum around the strongest peak (A = 2682.8, B = 0): A in 1 cm-1 steps, B over the whole
-    #    range of the features in 16.65 cm-1 steps (201 points from -230 to 3100)
+    # 4. the spectrum on a grid: A 600 .. 2800 cm-1 in 4.4 cm-1 steps,
+    #    B 5 .. 3100 cm-1 in 15.5 cm-1 steps
     window_box = Box({'A': (600., 2800.), 'B': (5., 3100.)})
     axis_points = window_box.grid_points({'A': 501, 'B': 201})
 

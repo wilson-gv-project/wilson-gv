@@ -142,7 +142,7 @@ def test_features_from_rows_groups_equal_locations_that_are_different_objects():
 
 
 def test_features_from_rows_does_not_round_locations():
-    """Exact key on purpose: float noise gives two features at almost one point; the grid adds them anyway."""
+    """Exact key: float noise gives two features at almost one point; the grid adds them anyway."""
     rows = (row(location=ResLocPoint({'A': 1650.}), a=0), row(location=ResLocPoint({'A': 1650. + 1e-9}), a=1))
 
     assert len(features_from_rows(ContributionTable(rows))) == 2
@@ -593,7 +593,7 @@ def test_window_from_features_gives_a_flat_feature_the_window_as_its_box(box):
     assert boxed_peak.feat_box == Box({ax: (2., 8.) for ax in box.axes})
 
 
-## N dimensions (1 to 4 axes) -----------------------------------------------
+## N dimensions -------------------------------------------------------------
 # The same checks for every spectrum dimensionality in NDIMS. `last` is the highest axis, e.g. 'C' for ndim=3.
 
 @pytest.mark.parametrize('ndim', NDIMS)

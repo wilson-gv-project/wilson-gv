@@ -1,7 +1,7 @@
 """
 The terms that the tests and scripts evaluate, read from files: already translated to axes, with their settings.
 The files are in data_for_tests/translated_terms; make_translated_terms.py there writes them (from the experiment
-and derive.derive; no file of the evaluator imports those: test_imports.py).
+and derive.derive).
     setup = load_setup('try: CARS')
     setup.terms          VibPerturbedTerm list, each condition's pf in axes, e.g. ['A', '-B']; new objects per call
     setup.axes           {label: [pulse ids of each variable]}, e.g. {'A': [(-2, 1)]}: A = w1 - w2
