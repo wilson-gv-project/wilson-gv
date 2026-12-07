@@ -519,6 +519,7 @@ class SpectralIntegration:
 
             # Plot points
             sumfreq_plot_points = np.linspace(sumfreq_points[0], sumfreq_points[1], sumfreq_points[1] - sumfreq_points[0] + 1)
+
             # FIXME: Now just a range, get appropriate steps (REF "dt" fixme below)
             t_plot_points = np.arange(0, sumfreq_points[1] - sumfreq_points[0] + 1, 1)
 

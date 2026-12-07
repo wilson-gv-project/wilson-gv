@@ -575,7 +575,7 @@ class WilsonSimulation:
                     # detector points)
 
                     # Initializing results holder
-                    res_for_plot = np.zeros(tuple(scan_dimensions + (len(self.int_results.freq_pts),)))
+                    res_for_plot = np.zeros(tuple(scan_dimensions) + (len(self.int_results.freq_pts),))
 
                     # Fill results
                     for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
@@ -677,7 +677,7 @@ class WilsonSimulation:
                     # Fill results
                     for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
 
-                        res_for_plot[scan_elem] = self.int_results.intensities_time[scan_elem]
+                        res_for_plot[scan_elem] = self.int_results.integrated_intensities_time[scan_elem]
 
                     if scan_dimensionality == 1:
 
@@ -687,7 +687,7 @@ class WilsonSimulation:
 
                     elif scan_dimensionality == 2:
 
-                        z_max = np.amax(self.int_results.intensities_time)
+                        z_max = np.amax(self.int_results.integrated_intensities_time)
                         spec_fig = plt.figure(figsize=(6, 6))
                         ax_def = spec_fig.add_subplot(1, 1, 1)
 

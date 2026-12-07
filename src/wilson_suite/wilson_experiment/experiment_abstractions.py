@@ -1077,10 +1077,6 @@ class FieldAnalysis:
 
     pol_avg_vector_bank: An {index: vector} dictionary collecting different unique "macroscopic polarization vector" setups
 
-    int_sequences_by_order_comp_pol: Valid interaction sequences indexed as a three-fold dictionary structure as
-    (outer to inner) order, comounding pattern, macroscopic polarization regime: list of interaction sequences (each
-    entry a tuple of tuples)
-
     magnitude_condition_bank: An {index: (tuple_plus, tuple_minus)} dictionary collecting different unique magnitude
     condition cases, where tuple_plus contains (in order of interaction index) all tuples whose freq. sum was
     significantly > 0, and vice versa (significantly < 0) for tuple_minus.
