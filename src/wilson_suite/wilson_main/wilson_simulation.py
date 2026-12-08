@@ -78,6 +78,8 @@ class WilsonSimulation:
 
     w_resolution: int | float = 2.0
 
+    lineshape_param: int | float = 10.0
+
     do_integration: bool = False
 
     integration_style: str = 'auto'
@@ -240,10 +242,6 @@ class WilsonSimulation:
         rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
 
-        # FIXME: Using a trivial lineshape parameter for testing
-        # TODO: Make this be passed to WilsonSimulation with a default
-        lineshape_param = 10.0
-
         rsp_results = {}
 
         rsp_maxes = {}
@@ -285,7 +283,7 @@ class WilsonSimulation:
                                                         molsys_data=self.system_data,
                                                         states_choice=self.states_choice,
                                                         laser_pol=self.core.coll_pol_bank[ocmpi[3]],
-                                                        lineshape_param=lineshape_param
+                                                        lineshape_param=self.lineshape_param
                                                        )
 
             # Evaluate on grid

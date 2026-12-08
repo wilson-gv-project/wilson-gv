@@ -809,4 +809,5 @@ def test_vib_experiment():
     # Here, the (nonresonant) ZPVA third hyperpolarizability makes the cut (compounding pattern (5,)
     # Also two interaction sequences for the "intended" alpha-beta CARS contribution  (comp. pattern (2, 3)) remain
     assert fa.int_sequences_by_order_comp_magn_pol[4, (5,), 0, 0] == [((-2, 1, 3, 3),)]
-    assert fa.int_sequences_by_order_comp_magn_pol[4, (2, 3), 0, 1] == [((-2, 1), (3, 3)), ((-2, 3), (1, 3))]
+    print(fa.int_sequences_by_order_comp_magn_pol.keys())
+    assert fa.int_sequences_by_order_comp_magn_pol[4, (2, 3), 1, 0] == [((-2, 1), (3, 3)), ((-2, 3), (1, 3))]

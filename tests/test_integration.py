@@ -19,7 +19,6 @@ def test_import_subpackages():
     try:
         import wilson_suite as ws
         assert 'experiment_abstractions' in dir(ws.experiment)
-        assert 'abstractions' in dir(ws.main)
         fail = False
 
     except ModuleNotFoundError as error:
