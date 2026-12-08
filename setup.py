@@ -17,6 +17,6 @@ setup(
         "matplotlib",
         "CQCParse @ git+https://github.com/wilson-gv-project/CQCParse.git@v0.1.0",
     ],
-    extras_require={"dev": ["pytest"]},
+    extras_require={"dev": ["pytest", "pytest-cov"]},
     python_requires=">=3.12",
 )
