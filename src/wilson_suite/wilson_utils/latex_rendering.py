@@ -2,28 +2,27 @@ import matplotlib.pyplot as plt
 
 from .prop_trivname import prop_trivname
 
-
 def get_plt_latex(expr, savename: str | None = None, color: str='black'):
-    """
-    color: blue, green, red, black, yellow ...
-    """
-    _, ax = plt.subplots(figsize=(22, 2))
-    ax.axis("off")  # hide axes
+	"""
+	color: blue, green, red, black, yellow ...
+	"""
+	_, ax = plt.subplots(figsize=(22, 2))
+	ax.axis("off")  # hide axes
 
-    ax.text(
-        0.5, 0.5, f"${expr}$",
-        size=50,
-        color=color,
-        ha="center",
-        va="center",
-        math_fontfamily="cm"  # use Computer Modern
-    )
+	ax.text(
+		0.5, 0.5, f"${expr}$",
+		size=50,
+		color=color,
+		ha="center",
+		va="center",
+		math_fontfamily="cm"  # use Computer Modern
+	)
 
-    if savename is None:
-        plt.tight_layout()
-        plt.show()
-    else:
-        plt.savefig(savename)
+	if savename is None:
+		plt.tight_layout()
+		plt.show()
+	else:
+		plt.savefig(savename)
 
 def prop_trivialname_latex(geo=None, el=None, rot=None) -> tuple[str, str]:
 	"""
@@ -40,7 +39,7 @@ def prop_trivialname_latex(geo=None, el=None, rot=None) -> tuple[str, str]:
 		el = []
 	if rot is None:
 		rot = []
-	
+
 	ord_geo = len(geo)
 	ord_el = len(el)
 

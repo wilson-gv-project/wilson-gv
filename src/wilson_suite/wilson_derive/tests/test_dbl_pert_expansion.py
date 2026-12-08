@@ -8,7 +8,6 @@ def test_expand_term():
 
     import copy
     from fractions import Fraction
-    from wilson_suite.fixtures import evv_experiment
     from wilson_suite.wilson_derive.vib_rsp_sos import get_vib_sos
 
     # Note: This is likely an appropriate truncation but that's not so important since testing on just one of these
