@@ -141,13 +141,17 @@ def test_wilson_simulation():
     # rsp_results against separate calc.
     # rsp maxes: Simple
 
-    #wilson_sim = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic',
-    #                              do_integration=True, dynrange=1000
-    #                              integration_style='auto', n_dev_w_int=4.0,
-    #                              lineshape_param=5.0, w_resolution=10.0)
+    wilson_sim_integrate = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic',
+                                  do_integration=True, dynrange=1000,
+                                  integration_style='auto', n_dev_w_int=4.0,
+                                  lineshape_param=5.0, w_resolution=100.0)
 
     # With integration:
-    # Test integration related parameters
-    # Test that detected results are integrated time int,
+    print('spec w results', wilson_sim_integrate.int_results.intensities_freq)
+
+    print('spec time results', wilson_sim_integrate.int_results.intensities_time)
+
+    print('int time results', wilson_sim_integrate.int_results.integrated_intensities_time)
+    # Here take intensities_freq as given (to be tested in integrator)
+    # Test that detected results are integrated time int
     # rsp_skip_ranges: Relatively simple
-    # Test that freq intensities make time intensities and integr. intensities under resp. fft, num. integration

@@ -7,311 +7,283 @@ import numpy as np
 import time
 import scipy.integrate as scint
 
-
-class SumFreqIntegrator:
+def sumfreq_integrate(comp_pattern, sumfreq_points,
+              rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid,
+              parallel = False):
     """
-    Class to represent a sum-frequency integrator
+    Integrate a grid-represented collection of pulses and response function over frequency arguments to yield
+    a grid-represented sum-frequency array of results. Integration takes place according to the "sum-freq" strategy,
+    where, taking w_s as a sum-frequency component, the N integrations (per (compound) pulse) proceed
+    (outside to in) over w_s - w_N, w_s - (w_N + w_(N-1), ..., w_1).
 
-    TODO: Will likely be changed into a function since there is not much of a need for class structure here
+    "Points" arguments in the below list refer to positions w.r.t. an overall grid with origin at 0 and increments
+    according to the integration granularity. The specific frequency-space values of these grid points are not
+    needed here and not passed.
 
+    comp_pattern: Compounding pattern for the current integration request.
+
+    sumfreq_points: Start/end grid positions for the sum-frequency array to be returned
+
+    rsp_points: For each rank of the given response function, start/end grid positions with respect to the
+    interaction variables w_i.
+
+    pulse_ranges_points: For each interaction index, start/end grid positions
+
+    rsp_on_grid: The response function as an M-dim array over the interaction indices w.r.t. which it depends
+    (either N (if the emission is not compounded with the last interaction), or N - 1 (if there is
+    such compounding)), evaluated on the rsp_points-specified grid points.
+
+    rsp_skip_ranges: A dictionary {rank: set(elements)} specifying (if any) which response function elements of
+    which rank over which integration contributions can be disregarded because previous analysis deemed them
+    neglectable.
+
+    pulses_on_grid: (Compound) pulses in order of interaction index evaluated on the pulse_ranges_points-specified
+    grid points.
+
+    parallel: Default False: Parallel (True) or sequential (False) evaluation.
+
+    Returns: integration_result: The integrated result evaluated on the sumfreq_points-specified grid.
     """
 
+    print('comp patt', comp_pattern)
+    print('sf pts', sumfreq_points)
+    print('rsp pts', rsp_points)
+    print('pr pts', pulse_ranges_points)
+    print('rsp gr', rsp_on_grid)
+    print('rsp sk', rsp_skip_ranges)
+    print('pulse gr', pulses_on_grid)
 
-
-    def __init__(self):
-
-        pass
-
-    def integrate(self, comp_pattern, sumfreq_points,
-                  rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid,
-                  parallel = False):
+    def integrate_recurse(r, acc_pts, rsp_pts, curr_rank, max_rank, emission_compounding,
+                          rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges,
+                          pulses_on_grid, curr_prod):
         """
-        Integrate a grid-represented collection of pulses and response function over frequency arguments to yield
-        a grid-represented sum-frequency array of results. Integration takes place according to the "sum-freq" strategy,
-        where, taking w_s as a sum-frequency component, the N integrations (per (compound) pulse) proceed
-        (outside to in) over w_s - w_N, w_s - (w_N + w_(N-1), ..., w_1).
+        Integration recursion
 
-        "Points" arguments in the below list refer to positions w.r.t. an overall grid with origin at 0 and increments
-        according to the integration granularity. The specific frequency-space values of these grid points are not
-        needed here and not passed.
+        r: "Remainder" grid point index to be consider. A full run through the integration must "consume" all
+        of the original r (in original invocation a sumfreq index).
 
-        comp_pattern: Compounding pattern for the current integration request.
+        acc_pts: Accumulated list of pulses-on-grid indices. Empty list in original invocation.
 
-        sumfreq_points: Start/end grid positions for the sum-frequency array to be returned
+        rsp_pts: Accumulated list of response-function-on-grid indices (may differ from acc_pts since the respone
+        function may have been evaluated on a broader grid than the grid of the pulses at this specific scan point).
+        Empty list in original invocation.
+        TODO: This parameter can likely be done away with by making the proper array cut before recursion.
 
-        rsp_points: For each rank of the given response function, start/end grid positions with respect to the
-        interaction variables w_i.
+        curr_rank: Recursion depth counter and the current rank/interaction index being considered.
 
-        pulse_ranges_points: For each interaction index, start/end grid positions
+        max_rank: Maximum rank/interaction index to be considered.
 
-        rsp_on_grid: The response function as an M-dim array over the interaction indices w.r.t. which it depends
-        (either N (if the emission is not compounded with the last interaction), or N - 1 (if there is
-        such compounding)), evaluated on the rsp_points-specified grid points.
+        emission_compounding: Boolean: True if the emission is compounded with the last interaction, False otherwise
 
-        rsp_skip_ranges: A dictionary {rank: set(elements)} specifying (if any) which response function elements of
-        which rank over which integration contributions can be disregarded because previous analysis deemed them
-        neglectable.
+        rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid: As specified
+        in the parent routine.
 
-        pulses_on_grid: (Compound) pulses in order of interaction index evaluated on the pulse_ranges_points-specified
-        grid points.
+        curr_prod: "Current product": Partial pulse-on-grid product result determined at earlier levels of
+        recursion.
 
-        parallel: Default False: Parallel (True) or sequential (False) evaluation.
+        Returns: res: A scalar which at the conclusion of the recursion corresponds to one element of
+        integration_result in the parent routine.
 
-        Returns: integration_result: The integrated result evaluated on the sumfreq_points-specified grid.
+        TODO: If available, might be possible to make use of factorization hints for the response function
+        TODO: Here or outside, handle simplification option to not carry out integration over final pulse if
+         emission compounding.
         """
 
-        def integrate_recurse(r, acc_pts, rsp_pts, curr_rank, max_rank, emission_compounding,
-                              rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges,
-                              pulses_on_grid, curr_prod):
-            """
-            Integration recursion
+        # Grid points corresponding to current pulse
+        curr_min = pulse_ranges_points[curr_rank][0]
+        curr_max = pulse_ranges_points[curr_rank][1]
 
-            r: "Remainder" grid point index to be consider. A full run through the integration must "consume" all
-            of the original r (in original invocation a sumfreq index).
+        # Recursion end condition
+        if curr_rank == max_rank:
 
-            acc_pts: Accumulated list of pulses-on-grid indices. Empty list in original invocation.
+            # The "remainder" must fall within the current pulse's support to be counted
+            if r >= curr_min and r <= curr_max:
 
-            rsp_pts: Accumulated list of response-function-on-grid indices (may differ from acc_pts since the respone
-            function may have been evaluated on a broader grid than the grid of the pulses at this specific scan point).
-            Empty list in original invocation.
-            TODO: This parameter can likely be done away with by making the proper array cut before recursion.
+                last_pt = r - curr_min
 
-            curr_rank: Recursion depth counter and the current rank/interaction index being considered.
+                # If there is emission compounding, then the response function does not depend
+                # on the final interaction's frequency and the previous recursion rank completely identified
+                # the required element: Therefore form the product of it, the final pulse, and the
+                # accumulated pulse element product of the previous ranks
+                if emission_compounding:
 
-            max_rank: Maximum rank/interaction index to be considered.
+                    return rsp_on_grid[tuple(rsp_pts)] * pulses_on_grid[max_rank][last_pt] * curr_prod
 
-            emission_compounding: Boolean: True if the emission is compounded with the last interaction, False otherwise
-
-            rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid: As specified
-            in the parent routine.
-
-            curr_prod: "Current product": Partial pulse-on-grid product result determined at earlier levels of
-            recursion.
-
-            Returns: res: A scalar which at the conclusion of the recursion corresponds to one element of
-            integration_result in the parent routine.
-
-            TODO: If available, might be possible to make use of factorization hints for the response function
-            TODO: Here or outside, handle simplification option to not carry out integration over final pulse if
-             emission compounding.
-            """
-
-            # Grid points corresponding to current pulse
-            curr_min = pulse_ranges_points[curr_rank][0]
-            curr_max = pulse_ranges_points[curr_rank][1]
-
-            # Recursion end condition
-            if curr_rank == max_rank:
-
-                # The "remainder" must fall within the current pulse's support to be counted
-                if r >= curr_min and r <= curr_max:
-
-                    last_pt = r - curr_min
-
-                    # If there is emission compounding, then the response function does not depend
-                    # on the final interaction's frequency and the previous recursion rank completely identified
-                    # the required element: Therefore form the product of it, the final pulse, and the
-                    # accumulated pulse element product of the previous ranks
-                    if emission_compounding:
-
-                        return rsp_on_grid[tuple(rsp_pts)] * pulses_on_grid[max_rank][last_pt] * curr_prod
-
-                    # Otherwise, the response function also depends on the final interaction's frequency, so
-                    # include that and form the product based on this
-                    else:
-
-                        rsp_address = copy.deepcopy(rsp_pts)
-                        rsp_address.append(last_pt + pulse_ranges_points[curr_rank][0] - rsp_points[curr_rank][0])
-
-                        return rsp_on_grid[tuple(rsp_address)] * pulses_on_grid[max_rank][last_pt] * curr_prod
-
-                # Otherwise return zero
+                # Otherwise, the response function also depends on the final interaction's frequency, so
+                # include that and form the product based on this
                 else:
-                    return 0.0
 
-            # Main recursion
+                    rsp_address = copy.deepcopy(rsp_pts)
+                    rsp_address.append(last_pt + pulse_ranges_points[curr_rank][0] - rsp_points[curr_rank][0])
+
+                    return rsp_on_grid[tuple(rsp_address)] * pulses_on_grid[max_rank][last_pt] * curr_prod
+
+            # Otherwise return zero
             else:
+                return 0.0
 
-                res = 0.0
-                a_ind = 0
+        # Main recursion
+        else:
 
-                # Grid components of the current interaction's support
-                for p in range(curr_min, curr_max):
+            res = 0.0
+            a_ind = 0
 
-                    # Determine location in response function corresponding to the current interaction component
-                    new_rsp_pt = a_ind + pulse_ranges_points[curr_rank][0] - rsp_points[curr_rank][0]
+            # Grid components of the current interaction's support
+            for p in range(curr_min, curr_max):
 
-                    # Only recurse further if the response function is sufficiently large
-                    if not new_rsp_pt in rsp_skip_ranges[curr_rank]:
+                # Determine location in response function corresponding to the current interaction component
+                new_rsp_pt = a_ind + pulse_ranges_points[curr_rank][0] - rsp_points[curr_rank][0]
 
-                        # Make new pulse and response index lists
-                        new_acc_pts = copy.deepcopy(acc_pts)
-                        new_acc_pts.append(a_ind)
+                # Only recurse further if the response function is sufficiently large
+                if not new_rsp_pt in rsp_skip_ranges[curr_rank]:
 
-                        new_rsp_pts = copy.deepcopy(rsp_pts)
-                        new_rsp_pts.append(new_rsp_pt)
+                    # Make new pulse and response index lists
+                    new_acc_pts = copy.deepcopy(acc_pts)
+                    new_acc_pts.append(a_ind)
 
-                        # Recurse further, taking p away from the "remainder"
-                        res += integrate_recurse(r - p, new_acc_pts, new_rsp_pts, curr_rank + 1, max_rank, emission_compounding,
-                                                 rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid,
-                                                 curr_prod * pulses_on_grid[curr_rank][a_ind])
+                    new_rsp_pts = copy.deepcopy(rsp_pts)
+                    new_rsp_pts.append(new_rsp_pt)
 
-                    a_ind += 1
+                    # Recurse further, taking p away from the "remainder"
+                    res += integrate_recurse(r - p, new_acc_pts, new_rsp_pts, curr_rank + 1, max_rank, emission_compounding,
+                                             rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid,
+                                             curr_prod * pulses_on_grid[curr_rank][a_ind])
 
-                return res
+                a_ind += 1
 
-        # Initialize results and determine whether there is emission compounding: There is if the last compounding
-        # pattern element is compounded (i.e. it is > 1)
-        integration_result = np.zeros((sumfreq_points[1] - sumfreq_points[0] + 1,), dtype=complex)
-        emission_compounding = comp_pattern[-1] > 1
+            return res
 
-        # Sequential execution
-        if not parallel:
+    # Initialize results and determine whether there is emission compounding: There is if the last compounding
+    # pattern element is compounded (i.e. it is > 1)
+    integration_result = np.zeros((sumfreq_points[1] - sumfreq_points[0] + 1,), dtype=complex)
+    emission_compounding = comp_pattern[-1] > 1
 
-            # Loop over sum frequency elements
-            for p in range(sumfreq_points[0], sumfreq_points[1] + 1):
+    # Sequential execution
+    if not parallel:
 
-                # Seed lists to accumulate pulse, response array addresses during recursion
+        # Loop over sum frequency elements
+        for p in range(sumfreq_points[0], sumfreq_points[1] + 1):
+
+            # Seed lists to accumulate pulse, response array addresses during recursion
+            pts_seed = []
+            rsp_pt_seed = []
+
+            integration_result[p - sumfreq_points[0]] = integrate_recurse(p, pts_seed, rsp_pt_seed, 0,
+                                                                          len(pulse_ranges_points) - 1,
+                                                                          emission_compounding,
+                                                                          rsp_points,
+                                                                          pulse_ranges_points,
+                                                                          rsp_on_grid, rsp_skip_ranges,
+                                                                          pulses_on_grid, 1.0)
+
+        return integration_result
+
+    # Parallel execution
+    else:
+
+        def integrate_part(pts, offset,
+                           emission_compounding, rsp_points, pulse_ranges_points,
+                           rsp_on_grid, rsp_skip_ranges, pulses_on_grid, mp_queue):
+            """
+            Batch workpiece routine
+
+            pts: Sum-freq elements to consider in batch (counting with respect to first sum-frequency element)
+
+            offset: First sum-frequency element position
+
+            mp_queue: Multiprocessing queue to gather results
+
+            Other input arguments: As in above description(s)
+
+            Returns None: Results are gathered in mp_queue and are tuples of sum-freq elements (w.r.t. offset)
+            with their calculated results
+            """
+
+            integration_result = np.zeros(len(pts), dtype=complex)
+
+            for p in range(len(pts)):
+
                 pts_seed = []
                 rsp_pt_seed = []
 
-                integration_result[p - sumfreq_points[0]] = integrate_recurse(p, pts_seed, rsp_pt_seed, 0,
-                                                                              len(pulse_ranges_points) - 1,
-                                                                              emission_compounding,
-                                                                              rsp_points,
-                                                                              pulse_ranges_points,
-                                                                              rsp_on_grid, rsp_skip_ranges,
-                                                                              pulses_on_grid, 1.0)
-
-            return integration_result
-
-        # Parallel execution
-        else:
-
-            def integrate_part(pts, offset,
-                               emission_compounding, rsp_points, pulse_ranges_points,
-                               rsp_on_grid, rsp_skip_ranges, pulses_on_grid, mp_queue):
-                """
-                Batch workpiece routine
-
-                pts: Sum-freq elements to consider in batch (counting with respect to first sum-frequency element)
-
-                offset: First sum-frequency element position
-
-                mp_queue: Multiprocessing queue to gather results
-
-                Other input arguments: As in above description(s)
-
-                Returns None: Results are gathered in mp_queue and are tuples of sum-freq elements (w.r.t. offset)
-                with their calculated results
-                """
+                integration_result[p] = integrate_recurse(pts[p] + offset, pts_seed, rsp_pt_seed, 0,
+                                                          len(pulse_ranges_points) - 1,
+                                                          emission_compounding,
+                                                          rsp_points,
+                                                          pulse_ranges_points,
+                                                          rsp_on_grid, rsp_skip_ranges,
+                                                          pulses_on_grid, 1.0
+                                                          )
 
 
-                integration_result = np.zeros(len(pts), dtype=complex)
+            mp_queue.put((pts, integration_result))
 
-                for p in range(len(pts)):
+            return
 
-                    pts_seed = []
-                    rsp_pt_seed = []
+        import multiprocessing as mp
 
-                    integration_result[p] = integrate_recurse(pts[p] + offset, pts_seed, rsp_pt_seed, 0,
-                                                              len(pulse_ranges_points) - 1,
-                                                              emission_compounding,
-                                                              rsp_points,
-                                                              pulse_ranges_points,
-                                                              rsp_on_grid, rsp_skip_ranges,
-                                                              pulses_on_grid, 1.0
-                                                              )
+        # Batching setup
+        prev_start = 0
+        num_units = sumfreq_points[1] - sumfreq_points[0] + 1
+        # Points per job: This is an adjustable parameter
+        pts_per_job = 50
+        num_cores = mp.cpu_count()
 
+        # Making separate copies of each important array to possibly let each core work more uninterferedly
+        em_comp_core = []
+        rsp_p_core = []
+        pulse_r_core = []
+        rsp_g_core = []
+        rsp_sr_core = []
+        pulse_g_core = []
 
-                mp_queue.put((pts, integration_result))
+        for c in range(num_cores):
+            em_comp_core.append(copy.deepcopy(emission_compounding))
+            rsp_p_core.append(copy.deepcopy(rsp_points))
+            pulse_r_core.append(copy.deepcopy(pulse_ranges_points))
+            rsp_g_core.append(copy.deepcopy(rsp_on_grid))
+            rsp_sr_core.append(copy.deepcopy(rsp_skip_ranges))
+            pulse_g_core.append(copy.deepcopy(pulses_on_grid))
 
-                return
+        # Making batches and setting up calls to batch integration routine
+        while prev_start < num_units:
 
-            import multiprocessing as mp
+            mp_queue = mp.Queue()
 
-            # Batching setup
-            prev_start = 0
-            num_units = sumfreq_points[1] - sumfreq_points[0] + 1
-            # Points per job: This is an adjustable parameter
-            pts_per_job = 50
-            num_cores = mp.cpu_count()
+            # Set up processes
+            processes = [mp.Process(
+                target = integrate_part, args =
+                (list(range(
+                    prev_start + c * pts_per_job,
+                    min(prev_start + (c + 1) * pts_per_job, num_units))),
+                     sumfreq_points[0], em_comp_core[c], rsp_p_core[c], pulse_r_core[c],
+                     rsp_g_core[c], rsp_sr_core[c], pulse_g_core[c], mp_queue)
+            ) for c in range(num_cores)]
 
-            # Making separate copies of each important array to possibly let each core work more uninterferedly
-            em_comp_core = []
-            rsp_p_core = []
-            pulse_r_core = []
-            rsp_g_core = []
-            rsp_sr_core = []
-            pulse_g_core = []
+            # Start, gather and close parallel processing
+            for proc in processes:
+                proc.start()
 
-            for c in range(num_cores):
-                em_comp_core.append(copy.deepcopy(emission_compounding))
-                rsp_p_core.append(copy.deepcopy(rsp_points))
-                pulse_r_core.append(copy.deepcopy(pulse_ranges_points))
-                rsp_g_core.append(copy.deepcopy(rsp_on_grid))
-                rsp_sr_core.append(copy.deepcopy(rsp_skip_ranges))
-                pulse_g_core.append(copy.deepcopy(pulses_on_grid))
+            for proc in processes:
+                proc.join()
 
-            # Making batches and setting up calls to batch integration routine
-            while prev_start < num_units:
+            for proc in processes:
+                proc.close()
 
-                mp_queue = mp.Queue()
+            # Harvest results
+            results = [mp_queue.get() for proc in processes]
 
-                # Set up processes
-                processes = [mp.Process(
-                    target = integrate_part, args =
-                    (list(range(
-                        prev_start + c * pts_per_job,
-                        min(prev_start + (c + 1) * pts_per_job, num_units))),
-                         sumfreq_points[0], em_comp_core[c], rsp_p_core[c], pulse_r_core[c],
-                         rsp_g_core[c], rsp_sr_core[c], pulse_g_core[c], mp_queue)
-                ) for c in range(num_cores)]
+            # Put results in appropriate position of return array
+            for r in results:
+                for elem in range(len(r[0])):
 
-                # Start, gather and close parallel processing
-                for proc in processes:
-                    proc.start()
+                    integration_result[r[0][elem]] = r[1][elem]
 
-                for proc in processes:
-                    proc.join()
-
-                for proc in processes:
-                    proc.close()
-
-                # Harvest results
-                results = [mp_queue.get() for proc in processes]
-
-                # Put results in appropriate position of return array
-                for r in results:
-                    for elem in range(len(r[0])):
-
-                        integration_result[r[0][elem]] = r[1][elem]
-
-                # Increment starting point for next set of batches
-                prev_start += pts_per_job * num_cores
-
-            return integration_result
-
-
-class DirectIntegrator:
-    """
-    Class to represent a "direct" integrator
-
-    TODO: Will likely be changed into a function since there is not much of a need for class structure here
-    TODO: Write integration routine
-    """
-
-    def __init__(self):
-
-        pass
-
-    def integrate(self):
-
-        # Here parallelize as needed (easy to parallelize over time points)
-
-        integration_result = []
+            # Increment starting point for next set of batches
+            prev_start += pts_per_job * num_cores
 
         return integration_result
+
 
 def pad_for_ft(w_data, grid_range):
     """
@@ -376,6 +348,8 @@ class SpectralIntegration:
     rsp_skip_ranges: dict
     resolution: int | float
     style: str
+
+    do_parallel: bool = False
 
     # FIXME: Provisional design choice: If data is to be yielded in the time domain
     # with "direct" integration, an additional grid of time points should be provided
@@ -471,8 +445,6 @@ class SpectralIntegration:
 
             # FIXME: Clear up confusing use of "range", "points"
 
-            integrator = SumFreqIntegrator()
-
             # Go through collective pulse ranges and determine the achievable sum-frequency
             # range over the experiment
 
@@ -500,8 +472,8 @@ class SpectralIntegration:
                                       self.resolution * ceil(s_det_int[1]  / self.resolution)]
 
                     # Also walk through achievable ranges and raise error if no sum-freq component is inside the range
-                    # FIXME: Disjoint "ocmpi" intervals are not handled completely here: A detector can sit in the middle
-                    #  of an "ocmpi dark spot".
+                    # FIXME (lower priority): Disjoint "ocmpi" intervals are not handled completely here: A detector can
+                    #  sit in the middle of an "ocmpi dark spot".
                     if detector_range[0] > achievable_sumfreq_range[1] or detector_range[1] < achievable_sumfreq_range[0]:
                         raise ValueError("No experiment signal is within the detector's frequency range")
 
@@ -526,9 +498,6 @@ class SpectralIntegration:
             # Main integration calls, initialize result holders
             amplitude_results_freq_ocmpi = {}
             amplitude_results_freq = {}
-
-            # FIXME: To be rmvd once this ad hoc plotting moved to WilsonSimulation plotting functionality
-            pltd_rsp = False
 
             # For each scan point:
             for scan_elem in self.int_ranges_scan:
@@ -572,8 +541,7 @@ class SpectralIntegration:
                                            round(self.rsp_results[ocmpi].axis_points[ax][-1] / self.resolution)])
 
                     # Integrate and yield as array
-                    # FIXME: Currently hardcoded parallel/sequential switch, make into config parameter with default
-                    amplitude_results_freq_ocmpi[scan_elem][ocmpi] = integrator.integrate(
+                    amplitude_results_freq_ocmpi[scan_elem][ocmpi] = sumfreq_integrate(
                         ocmpi[1],
                         sumfreq_points,
                         rsp_points,
@@ -581,7 +549,7 @@ class SpectralIntegration:
                         self.rsp_results[ocmpi].amplitude,
                         self.rsp_skip_ranges[ocmpi],
                         pulses_on_grid,
-                        parallel=True
+                        parallel=self.do_parallel
                     )
 
                     amplitude_results_freq[scan_elem] += amplitude_results_freq_ocmpi[scan_elem][ocmpi]

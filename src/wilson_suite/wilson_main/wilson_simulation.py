@@ -81,6 +81,7 @@ class WilsonSimulation:
     lineshape_param: int | float = 10.0
 
     do_integration: bool = False
+    do_parallel_integration: bool = False
 
     integration_style: str = 'auto'
     n_dev_w_int: float | int = 5.0
@@ -443,7 +444,8 @@ class WilsonSimulation:
                                           self.rsp_results,
                                           self.rsp_skip_ranges,
                                           self.w_resolution,
-                                          self.integration_style)
+                                          self.integration_style,
+                                          do_parallel=self.do_parallel_integration)
 
         return int_results
 
