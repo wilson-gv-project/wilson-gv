@@ -45,14 +45,6 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
     Returns: integration_result: The integrated result evaluated on the sumfreq_points-specified grid.
     """
 
-    print('comp patt', comp_pattern)
-    print('sf pts', sumfreq_points)
-    print('rsp pts', rsp_points)
-    print('pr pts', pulse_ranges_points)
-    print('rsp gr', rsp_on_grid)
-    print('rsp sk', rsp_skip_ranges)
-    print('pulse gr', pulses_on_grid)
-
     def integrate_recurse(r, acc_pts, rsp_pts, curr_rank, max_rank, emission_compounding,
                           rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges,
                           pulses_on_grid, curr_prod):

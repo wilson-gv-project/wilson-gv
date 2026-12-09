@@ -225,9 +225,40 @@ def test_sumfreq_integrate():
 
 def test_pad_for_ft():
 
-    # Should be a quite easy test
+    # Mock data to be used in padding
+    w_data = np.ones((5,))
 
-    pass
+    grid_range_a = [2, 6]
+    padded = pad_for_ft(w_data, grid_range_a)
+    expected = np.array([0., 0., 0., 0., 0., 0., 0., 0., 1., 1., 1., 1., 1.])
+
+    assert len(padded) == len(expected)
+    for i in range(len(expected)):
+        assert padded[i] == expected[i]
+
+    grid_range_b = [0, 4]
+    padded = pad_for_ft(w_data, grid_range_b)
+    expected = np.array([0., 0., 0., 0., 1., 1., 1., 1., 1.])
+
+    assert len(padded) == len(expected)
+    for i in range(len(expected)):
+        assert padded[i] == expected[i]
+
+    grid_range_c = [-2, 2]
+    padded = pad_for_ft(w_data, grid_range_c)
+    expected = np.array([1., 1., 1., 1., 1.])
+
+    assert len(padded) == len(expected)
+    for i in range(len(expected)):
+        assert padded[i] == expected[i]
+
+    grid_range_d = [-3, 1]
+    padded = pad_for_ft(w_data, grid_range_d)
+    expected = np.array([1., 1., 1., 1., 1., 0., 0.,])
+
+    assert len(padded) == len(expected)
+    for i in range(len(expected)):
+        assert padded[i] == expected[i]
 
 def test_spectral_integration():
 
