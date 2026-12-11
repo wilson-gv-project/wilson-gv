@@ -1,8 +1,7 @@
-[![docs absent](https://img.shields.io/badge/docs-absent-red)](https://www.gnu.org/licenses/lgpl-3.0.html)
-[![License LGPL 3.0](https://img.shields.io/badge/license-LGPL_v3.0-blue)](https://www.gnu.org/licenses/lgpl-3.0.html)
-[![DOI:](https://img.shields.io/badge/DOI-none-red)](https://www.gnu.org/licenses/lgpl-3.0.html)
+[![Tests](https://github.com/wilson-gv-project/wilson-gv/actions/workflows/tests.yml/badge.svg)](https://github.com/wilson-gv-project/wilson-gv/actions/workflows/tests.yml)
+[![License: LGPL-3.0-or-later](https://img.shields.io/badge/license-LGPL--3.0--or--later-blue)](COPYING.LESSER)
 
-# Wilson
+# Wilson-GV
 
 Wilson is a Python package for simulation of vibrational wave-mixing spectroscopy under detuning from electronic resonance:
 Its design goal is to derive expressions for contributions to spectral intensities in this category of experiments and
@@ -23,40 +22,100 @@ While some core functionality of Wilson is still under development, the list of 
 - Render 1D and 2D spectra of the spectral results with versatile configuration options for rendering and figure styling
 - Run the full symbolic-to-spectrum pipeline through a single simulation container utilizing the `wilson-main` module with built-in validation, diagnostics, and intermediate caching
 
-### Workflow
+### 🆕 New list [draft: the final list is decided in this PR]
 
-![alt text](docs/images/wilson_workflow.png)
+- Response function evaluator: takes any list of response terms (`VibPerturbedTerm`) translated to
+  spectrum axes.
+- Orientational averaging: the molecular properties are averaged over all orientations of the
+  molecule, for a chosen polarization of the pulses and the detector.
+- Anharmonic vibrational states: VPT2, DVPT2 or GVPT2, with Fermi resonance detection
+  (adapted from SpectroscPy).
+- Traceable peaks: each peak links back to the terms and the mode index sets that produce it.
+- Data from Gaussian 16 and CFOUR output files, read through `CQCParse`.
+- Plots: 1D and 2D spectra on a log intensity scale.
 
-### Scopes - symbolic vs numerical
+### ❓ Scopes - symbolic vs numerical [Symbolic and numerical parts]
+
 ![alt text](docs/images/2scopes_wilson.png)
 
+| | Symbolic part | Numerical part |
+|---|---|---|
+| Answers | Which terms contribute to this experiment? | What spectrum do these terms give for this molecule? |
+| Input | The experiment (pulses, detector, scans) and the highest anharmonic order | The terms, one molecule's data, a grid |
+| Output | A list of terms, and the molecular properties they need | 1. Each resonance: its position on the frequency axes (cm<sup>-1</sup>), and the terms and mode index sets that add up to it<br>2. The response function on the grid: one complex amplitude per grid point; intensity = \|amplitude\|<sup>2</sup><br>3. Optional, after integration over the pulses: the detected signal at each scan point. The detector sets the form: one number (`'int'`), or a series over time (`'time'`) or frequency (`'freq'`) |
+| Needs a molecule | No | Yes |
+| Result valid for | Every molecule | One molecule, one choice of states, one grid |
+| Packages | `wilson_experiment`, `wilson_derive`, `wilson_main` (`SimulationCore`) | `wilson_system`, `wilson_orientational_averaging`, `wilson_response_evaluate`, `wilson_integrate`, `wilson_analysis`; `wilson_main` (`WilsonSimulation`) runs these steps |
+
+## Limitations
+
+- **Anharmonic states computed by Wilson**: up to 3 quanta. Unlike Gaussian's GVPT2, Wilson's GVPT2
+  treats Fermi resonances but not Darling–Dennison resonances. Unlike CFOUR's VPT2, Wilson's VPT2 does not remove near-resonant denominators. Wilson's states can therefore differ from the states in the files (methanol: up to
+  35 cm<sup>-1</sup> against Gaussian, 225 cm<sup>-1</sup> against CFOUR). Compare spectra only within one anharmonic treatment.
+- **Nearly equal state energies**: an energy denominator below 10 cm<sup>-1</sup> gives only a warning, although
+  perturbation theory is not reliable there and the term can dominate the spectrum. A gap of 0 stops
+  the evaluation.
+- **Properties from several files**: Wilson does not check that a mode number means the same vibration
+  in every file.
+- **Static electronic properties**: no frequency dependence, so results hold only far from electronic
+  resonance.
+- **Orientational averaging**: electric-dipole interactions only, at most 6 including the detected field.
+- **Line shape**: Lorentzian only.
+- **Response function grid**: the response function is one dense complex `np.ndarray` over the full
+  product grid of frequencies (every combination of the points along each axis), 16 bytes per point.
+  500 points on each of 3 axes give 1.25 × 10<sup>8</sup> points: 2 GB for the result alone, and a few times more
+  during the evaluation.
+- **Plots**: 1D and 2D only.
+
+## LLM use
+
+Parts of Wilson-GV were written with help from an LLM (Claude Code, by Anthropic):
+- @wlevand's code: wilson_response_evaluate, wilson_system and wilson_analysis (code and tests) were first
+  written by hand, from 2023, and rewritten with LLM help in 2025-2026.
+- @ringholm's code: 👤 [ringholm fills in].
+- @wlevand's docs: the README sections Key features (new list), Scopes (table), Limitations, LLM use,
+  Installation, Running the tests, How to cite, Authors, Code from other projects and License, and the release
+  files (`CITATION.cff`, `.zenodo.json`, `CHANGELOG.md`, `setup.py`) were written with LLM help, then read and
+  edited by hand.
+
+The authors chose the design, reviewed the LLM's output, and are responsible for all code and text.
+@wlevand's docstring and comment lines in @wlevand's packages (wilson_response_evaluate, wilson_system,
+wilson_analysis) were read and checked by hand.
+
+If you use an LLM for a contribution, say so in the pull request, and say which parts.
 
 ## Installation
 
-### From source
-1. Get source code
-2. Prepare the environment and activate it
-3. Install
+Needs Python 3.12 or newer.
 
 ```
-git clone git@github.com:wilson-gv-project/wilson-gv.git
+git clone https://github.com/wilson-gv-project/wilson-gv.git
 cd wilson-gv
+pip install .
+```
+
+`pip install .` also installs numpy, scipy, matplotlib and CQCParse, which reads Gaussian and CFOUR output
+files (https://github.com/wilson-gv-project/CQCParse).
+
+With conda: after `cd wilson-gv`, run these two lines before `pip install .`. The conda environment also
+has Jupyter, for the notebooks in `examples/`.
+
+```
 conda env create -f environment.yml
 conda activate wilson_gv
-pip install .
 ```
 
-### `CQCParse`  - package for parting quantum chemistry software outputs
-
-The repository is here: [CQCParse](https://github.com/wlevand/CQCParse)
+## Running the tests
 
 ```
-git clone git@github.com:wlevand/CQCParse.git
-cd CQCParse
-pip install .
+pip install ".[dev]"
+pytest src tests
 ```
 
 ## Quick start
+
+🚧 Outdated: the code below does not run on the current version. It imports removed code and uses the old
+`WilsonSimulation`.
 
 The example below runs the full EVV pipeline for formaldehyde.
 This example is also available in a Jupyter notebook form: [`examples/quick_start.ipynb`](examples/quick_start.ipynb).
@@ -180,9 +239,35 @@ sim.render_spectrum(do_diagn=False)
 # spectrum saved to evv_spectrum.svg
 ```
 
+## How to cite
+
+If you use Wilson-GV in your work, please cite it. GitHub's "Cite this repository" button gives the
+reference from `CITATION.cff`.
+
+## Authors
+
+- **Vanda Le** ([ORCID 0009-0000-2742-1540](https://orcid.org/0009-0000-2742-1540)) wrote the Wilson code in
+  this repository from 2023, starting with the evaluation and plotting of 2D EVV spectra. Later wrote:
+  - `wilson_response_evaluate`: numerical evaluation of response function terms on spectral grids;
+  - `wilson_system`: molecular data and vibrational state energies (harmonic, VPT2, DVPT2, GVPT2), with Fermi
+    resonance detection; the VPT2 code builds on SpectroscPy (see "Code from other projects");
+  - `wilson_analysis`: rendering of 1D and 2D spectra;
+  - CQCParse (external package): reading of Gaussian and CFOUR output files;
+  - the tests for these packages, the CI test runs and the packaging and release files.
+- **Magnus Ringholm** ([ORCID 0000-0002-3208-3627](https://orcid.org/0000-0002-3208-3627)): 👤 <ringholm's part>
+
+## Code from other projects
+
+`wilson_system/anharmonic_treatment/vpt2.py` is adapted from
+[SpectroscPy](https://gitlab.com/kdu002/SpectroscPy) by K. O. H. M. Dundas, M. Ringholm, Y. Cornaton and
+B. Ofstad (LGPL-3.0-or-later).
+
+## License
+
+Wilson-GV is licensed under the GNU Lesser General Public License, version 3 or later (LGPL-3.0-or-later):
+see `COPYING.LESSER`. The LGPL builds on the GNU General Public License, whose text is in `COPYING`.
 
 ## Documentation
 
 No comprehensive documentation for Wilson is yet available but is intended to be manifested both in terms of existing and future in-code comments,
-tutorials and usage examples such as the one shown above, journal publication and in online technical document form.
-
+tutorials and usage examples such as the one shown above 🔗 (needs Quick start), journal publication and in online technical document form.
