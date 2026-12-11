@@ -6,12 +6,9 @@ at resonance, and how fast it falls off from there.
          factor, distance                         the line shape in use: the Lorentzian
          peak, tail                               from factor, for any line shape
 
-The evaluation takes the line shape only from here, through factor, distance, peak and tail:
-    evaluate.py   the factor on the grid (eval_resonance_factor)
-    features.py   the peak height (SpectralFeature.get_intensity), the amplitude reaching
-                  into window_box (amplitude_in_window_box) and the feat_box sizes (the box rules)
-So these always agree. Another line shape, e.g. a Gaussian, adds its own factor and distance
-functions and sets factor and distance to them.
+The evaluation takes the line shape only from here, through factor, distance, peak and tail.
+Another line shape, e.g. a Gaussian, adds its own factor and distance functions and sets
+factor and distance to them.
 param: the line shape's parameter (lineshape_param), in the same unit as resloc and d (cm-1 or Eh),
 e.g. the Lorentzian's half width gamma.
 

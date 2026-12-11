@@ -264,16 +264,17 @@ def test_feature_result_cancelling_needs_rel_tol_from_0_to_below_1(rel_tol):
         FeatureResult(ContributionTable([]), zero=[]).cancelling(rel_tol)
 
 
-## toy terms with props only: what prop_names, averaging_rank, make_polarization_linear_comb read ----------
-# Only the props are read (plan.split_props), so a toy term needs no denominators and no resonance conditions.
+## toy terms with properties only: what prop_names, averaging_rank, make_polarization_linear_comb read -----
+# Only the properties are read (plan.split_props), so a toy term needs no denominators and no
+# resonance conditions.
 
 def pulse_term(*props: PolProp) -> VibPerturbedTerm:
-    """a term with props only: no conditions, so neither pulse IDs nor axes"""
+    """a term with properties only: no conditions, so neither pulse IDs nor axes"""
     return VibPerturbedTerm(Fraction(1, 2), list(props), [], [])
 
 
 def toy_pulse_term() -> VibPerturbedTerm:
-    """the props of toy_term(): <polgrad>[a] (slots 0, 1), cff[a, b, c]"""
+    """the properties of toy_term(): <polgrad>[a] (slots 0, 1), cff[a, b, c]"""
     return pulse_term(polprop(ops=(0, 1), inds='a'), polprop(inds='abc'))
 
 
@@ -287,7 +288,7 @@ def test_prop_names_every_property_of_the_terms_each_once():
 
 
 def test_prop_names_of_the_terms_in_pulse_ids_are_those_of_the_compiled_terms():
-    """the 14 EVV terms: the axis translation leaves the props alone"""
+    """the 14 EVV terms: the axis translation leaves the properties alone"""
     from_compiled = list(dict.fromkeys(name for t in ref.compiled_evv_terms() for name in t.prop_names))
 
     assert prop_names(ref.evv_terms()) == from_compiled
@@ -302,7 +303,8 @@ def term_with_slots(*ops: tuple[int, ...]) -> VibPerturbedTerm:
     return pulse_term(*(polprop(ops=o, inds='a') for o in ops), polprop(inds='abc'))
 
 
-RANK_4_TERM = term_with_slots((0, 3), (1,), (2,))      # like EVV term 0: polhess[0,3] dipgrad[1] dipgrad[2]
+# polgrad[a] (slots 0, 3) dipgrad[a] (1) dipgrad[a] (2), and cff[a, b, c]
+RANK_4_TERM = term_with_slots((0, 3), (1,), (2,))
 
 
 def test_averaging_rank_counts_the_slots_of_the_averaged_part():
@@ -653,8 +655,8 @@ def test_spectrum_on_grid_keeps_the_spectral_window_it_used(formaldehyde_molsys)
 @pytest.mark.parametrize('cut_tails', [False, True])
 def test_spectrum_on_grid_without_a_box_rule_leaves_nothing_out(top_run, cut_tails):
     """
-    Every feature is kept (68; AMPLITUDE_BOXES keeps 33 here), and the spectrum is all_features_on_grid of all
-    of them. cut_tails=True cuts nothing.
+    Every feature is kept (68), and the spectrum is all_features_on_grid of all of them.
+    cut_tails=True cuts nothing.
     """
     result = top_run.result
 
@@ -667,7 +669,7 @@ def test_spectrum_on_grid_without_a_box_rule_leaves_nothing_out(top_run, cut_tai
 def test_spectrum_on_grid_uses_the_boxes_of_its_box_rule(top_run):
     """
     The rule gets window_box and every feature; the feat_boxes on the grid are its half-widths.
-    A function of our own: 7 cm-1 for every feature.
+    A rule written here: 7 cm-1 for every feature.
     """
     calls = []
 
@@ -701,9 +703,9 @@ def test_spectrum_on_grid_takes_the_knobs_through_the_box_rule(top_run):
 
 def test_spectrum_on_grid_with_the_intensity_rule(top_run):
     """
-    intensity_half_widths, unscaled, dynrange 101: every box 4.7 * sqrt(100) * 1.1 = 51.7 cm-1. With cut_tails=True
-    it cuts more than the amplitude rule: against all_features_on_grid, 2.6 floors off (floor: max / 101);
-    amplitude boxes with the same dynrange: 0.03 floors.
+    intensity_half_widths, unscaled, dynrange 101: every box 4.7 * sqrt(100) * 1.1 = 51.7 cm-1.
+    With cut_tails=True the spectrum is more than 1 floor off all_features_on_grid
+    (floor: max / 101).
     """
     spec = spectrum_on_grid(top_run.result, POINTS_1_CM,
                             box_rule=partial(intensity_half_widths, dynrange=101.), cut_tails=True)

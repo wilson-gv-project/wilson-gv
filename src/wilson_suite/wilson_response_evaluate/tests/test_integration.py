@@ -24,7 +24,7 @@ from wilson_suite.wilson_utils.paths import SUITE_ROOT
 
 # the 14 EVV terms, already translated to A = w1, B = -w1 + w2 (stored_terms.py)
 translated_terms = load_setup('evv').terms
-evv_terms = translated_terms    # prop_names reads only the props
+evv_terms = translated_terms    # prop_names reads only the properties
 cmpl_terms = compile_terms(terms=translated_terms)
 
 

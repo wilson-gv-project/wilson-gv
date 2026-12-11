@@ -7,10 +7,9 @@ Two calls, from terms already translated to axes and the data:
                                                                       rows and features: FeatureResult
     spec   = spectrum_on_grid(result, axis_points, box_rule=..., cut_tails=...)
                                                                       the spectrum on a grid: EvalRspResult
-A caller needs only these two calls. The inputs are plain values, the terms and a few small types (below).
+
 evaluate_response_terms: compile_terms -> make_polarization_linear_comb -> compute_features.
-The evaluator neither derives nor translates terms: no file of it imports wilson_experiment, derive.derive or
-term_var_translate.
+The evaluator neither derives nor translates terms.
 One call is for one set of term axes, e.g. ('A', 'B') (check_same_axis_set). Term axes: the axes in the pf of a
 term's resonance conditions, without sign. Terms with more than one set, e.g. the 3 IR setup (('A', 'B') and
 ('A', 'B', 'C')): terms_by_axis_set splits them, and each set gets its own call.
@@ -20,7 +19,7 @@ MolSystemData (wilson_system) with the properties the terms use, prop_names(term
     molsys = MolSystemData.from_output_file(origin, prop_names(terms))   origin: DataOriginInfo
     molsys = MolSystemData.from_data_dict(data_dict, prop_names(terms))  from a data dict the caller already read
 With wilson_regime='GVPT2' ('VPT2', 'DVPT2'), from_output_file gives wilson's own anharmonic states instead of the
-file's. MolSystemData checks itself when it is built. One MolSystemData serves any number of runs.
+file's. One MolSystemData serves any number of runs.
 evaluate_response_terms checks that molsys has every property the terms use (MolPropsCollection.require_values).
 
 Inputs
@@ -202,8 +201,7 @@ class FeatureResult:
     @property
     def states(self) -> 'VibStatesData':
         """
-        The state set the rows were computed with, molsys.state_set(states_choice): boxed_features_on_grid
-        needs it.
+        The state set the rows were computed with, molsys.state_set(states_choice).
         """
         if self.molsys is None or self.states_choice is None:
             raise ValueError('this FeatureResult has no data or states choice (made by hand?): compute_features '
@@ -219,8 +217,7 @@ class FeatureResult:
             An index set whose average or non-averaged part is 0 holds only the factors made before the stop,
             e.g. {'AVRG': 0.}.
         Computed again from row.term_id and row.params, with the terms, data, polarization and excluded modes of
-        this result, so the index sets add up to row.coeff. build_contributions does not keep them: each row would
-        keep one dict per summed index set.
+        this result, so the index sets add up to row.coeff.
         """
         if (self.compiled is None or self.molsys is None or self.polarization_linear_comb is None
                 or self.states_choice is None):
@@ -288,7 +285,6 @@ def check_same_axis_set(compiled: Sequence['CompiledTerm']) -> None:
     Two sets differ whenever their axes differ, also when one holds the other: ('A',) and ('A', 'B').
     A term without conditions (a flat term) has the term axes (): it fits any set and does not
     count here.
-    compile_terms checks each term on its own, so this check is what catches a mix of sets.
     """
     term_ids = {axis_set: ids for axis_set, ids in _term_ids_by_axis_set(t.cmp_resmotf for t in compiled).items()
                 if axis_set}
@@ -354,8 +350,8 @@ def prop_names(terms: Sequence['VibPerturbedTerm']) -> list[str]:
     """
     Every property the terms use, each once, e.g. ['polgrad', 'dipgrad', 'cff', ...]: what the caller loads,
     e.g. MolSystemData.from_output_file(origin, prop_names(terms)).
-    Only the props are read (plan.split_props).
-    Per term the averaged props first, as in CompiledTerm.prop_names.
+    Only the properties are read (plan.split_props).
+    Per term the averaged properties first, as in CompiledTerm.prop_names.
     """
     return list(dict.fromkeys(name for term in terms for part in split_props(term) for name in part.names))
 
@@ -390,7 +386,7 @@ def make_polarization_linear_comb(terms: Sequence['VibPerturbedTerm'],
     """
     The orientation-average recipe {(x/y/z per slot): coefficient} that compute_features takes,
     from getGeneralPolarizationAveragingExpression with the rank of the terms (averaging_rank).
-    Only the props of the terms are read (plan.split_props).
+    Only the properties of the terms are read (plan.split_props).
 
     laser_pol: the experiment's polarization_avg_vector. Its length is fixed by the rank
     (rank 4 -> 3 numbers, e.g. (1, 1, 1) when all pulses and the detector are along x).
@@ -446,7 +442,7 @@ def evaluate_response_terms(terms: Sequence['VibPerturbedTerm'], *,
                       (VibAnaSetup.exclude_modes): no peak and no summed value uses them; the data keeps them. The
                       other peaks change too: their sums lose the excluded modes (evaluate.included_modes).
                       Default: none.
-    Every argument after the terms is keyword-only: two swapped arguments raise a TypeError.
+    Every argument after the terms is keyword-only.
     row.term_id is the index in `terms`.
     """
     compiled = compile_terms(terms)
@@ -522,7 +518,7 @@ def spectrum_on_grid(feature_result: FeatureResult,
                                                                            leave out changes the intensity by
                                                                            less than eps * the plot's floor
                            partial(intensity_half_widths, dynrange=500.)   by intensity: leaves out more
-                       dynrange: the plot's dynamic range (max / floor). Required by both: the plot decides it.
+                       dynrange: the plot's dynamic range (max / floor). Required by both.
                        Any other function works too, e.g. lambda window_box, features: [20.] * len(features).
     cut_tails          False (default): each kept feature on the whole grid, so only the dropped features are
                        missing; the run time grows with (kept features) x (grid points). True: each feature

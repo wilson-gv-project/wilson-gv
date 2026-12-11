@@ -1,5 +1,3 @@
-"""
-"""
 import wilson_suite as ws
 from wilson_suite.wilson_system.system_data import MolecularProperty, MolPropsCollection
 from wilson_suite.wilson_utils.paths import SUITE_ROOT
@@ -10,8 +8,8 @@ pickles_dir = SUITE_ROOT+'/wilson_system/tests/anharmonic_treatment/datafiles'
 
 def vpt2_inputs(props) -> MolPropsCollection:
     """
-    The VPT2 inputs from the pickled properties of the old workflow. The pickles keep the force
-    constants in cm-1 in extra_data of cff and qff; the collection names them cff_rc and qff_rc.
+    The VPT2 inputs from pickled properties. The pickles keep the force constants in cm-1
+    in extra_data of cff and qff; the collection names them cff_rc and qff_rc.
     """
     by_name = {p.trivial_name: p for p in props}
     return MolPropsCollection([MolecularProperty(trivial_name='cff_rc', vals=by_name['cff'].extra_data),
@@ -30,7 +28,7 @@ def test_form_vpt2():
     # ---- do analysis - 
     states, diagn = ws.system.anharmonic_treatment.compute_vpt2_states(props=vpt2_inputs(props),
                                                                        nc_sqrt_eigval=vib_ana.nc_sqrt_eigval,
-                                                                       regime="VPT2", #vib_ana.regime
+                                                                       regime="VPT2",
                                                                        exclude_modes=None)        
     # ---- check results
     st_dict = {','.join(list(s.harm_quanta_coeffs.keys())[0]): s.energy for s in states}
@@ -58,7 +56,7 @@ def test_form_gvpt2():
     # ---- do analysis - 
     states, diagn = ws.system.anharmonic_treatment.compute_vpt2_states(props=vpt2_inputs(props),
                                                                        nc_sqrt_eigval=vib_ana.nc_sqrt_eigval,
-                                                                       regime="GVPT2", #vib_ana.regime
+                                                                       regime="GVPT2",
                                                                        exclude_modes=None)        
     # ---- check results
     st_dict = {','.join(list(s.harm_quanta_coeffs.keys())[0]): s.energy for s in states}
@@ -90,7 +88,7 @@ def test_form_gvpt2_nocoriolis():
     # ---- do analysis - 
     states, diagn = ws.system.anharmonic_treatment.compute_vpt2_states(props=vpt2_inputs(props),
                                                                        nc_sqrt_eigval=vib_ana.nc_sqrt_eigval,
-                                                                       regime="GVPT2", #vib_ana.regime
+                                                                       regime="GVPT2",
                                                                        exclude_modes=None)        
     # ---- check results
     st_dict = {','.join(list(s.harm_quanta_coeffs.keys())[0]): s.energy for s in states}
@@ -118,7 +116,7 @@ def test_form_dvpt2():
     # ---- do analysis - 
     states, diagn = ws.system.anharmonic_treatment.compute_vpt2_states(props=vpt2_inputs(props),
                                                                        nc_sqrt_eigval=vib_ana.nc_sqrt_eigval,
-                                                                       regime="DVPT2", #vib_ana.regime
+                                                                       regime="DVPT2",
                                                                        exclude_modes=None)        
     # ---- check results
     st_dict = {','.join(list(s.harm_quanta_coeffs.keys())[0]): s.energy for s in states}

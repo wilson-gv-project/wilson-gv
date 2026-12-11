@@ -1,11 +1,12 @@
 """
-Makes the stored term files in this folder: the terms translated to axes, for the tests of the new evaluator.
-The tests and scripts of the new evaluator read these files through
+Makes the stored files of terms translated to axes, for the tests of wilson_response_evaluate.
+The tests and scripts of wilson_response_evaluate read these files through
 wilson_response_evaluate/tests/stored_terms.py.
 
-Why the terms are stored: the new evaluator code must not import wilson_experiment, derive.derive or
-term_var_translate (wilson_response_evaluate/tests/test_imports.py checks the imports). This script imports all three. The
-script sits outside the new code and saves their output to files.
+Why the terms are stored: wilson_response_evaluate must not import wilson_experiment,
+derive.derive or term_var_translate (wilson_response_evaluate/tests/test_imports.py checks
+the imports). This script imports all three. The script sits outside
+wilson_response_evaluate and saves their output to files.
 Only the setups that the tests use are stored. Other experiments are explored with the library itself: build the
 experiment, run derive, translate the terms to axes, evaluate them.
 
@@ -19,7 +20,8 @@ Words used below:
     axes            the axes of the spectrum, labelled A, B, C, ... Each axis is a signed sum of pulse frequencies,
                     e.g. A = w1, B = -w1 + w2.
     translate       rewrite each pf from pulse ids to axis labels. With A = w1 and B = -w1 + w2:
-                    pf [-1] becomes ['-A'], and pf [-1, 2] becomes ['B']. The new evaluator takes only translated terms.
+                    pf [-1] becomes ['-A'], and pf [-1, 2] becomes ['B'].
+                    wilson_response_evaluate takes only translated terms.
     G7 setup        one of G7_SETUPS: an experiment other than EVV that the tests use
 
 What the script does for each G7 setup (make_g7_file):
@@ -33,8 +35,8 @@ What the script does for each G7 setup (make_g7_file):
 Files:
     evv.json                the 14 EVV terms. Not derived here: read from evv_in_pulse_ids.json (derive's terms,
                             stored earlier, with pf in pulse ids). Translated to A = w1, B = -w1 + w2.
-                            laser_pol (1, 1, 1). These are the settings of the old EVV integration tests
-                            (wilson_response_evaluate/tests/make_evv_reference.py).
+                            laser_pol (1, 1, 1), the same settings as
+                            wilson_response_evaluate/tests/make_evv_reference.py.
     g7/NN_<name>.json.gz    one file per G7 setup. NN is the setup's number in G7_SETUPS. The G7 setups are the
                             experiments other than EVV that the tests use: CARS (1D), IR absorption (1D),
                             3 IR (3D).
@@ -62,9 +64,6 @@ Keys of a G7 file:
     terms               the translated terms, each as VibPerturbedTerm.to_dict
 evv.json has name, axes, axes_from, laser_pol, source and terms, plus source_terms: the file the terms come from.
 The .gz files hold no time stamp. The same terms give the same bytes, so git sees no change.
-
-The stored files were made with wilson_derive and wilson_experiment as at commit
-57776f0b7134c418361fa6a2e3640b1a7242e7b0 (2026-06-04, on main). Every stored file has this hash as its source.
 
 Run the script again only on purpose: after derive or the experiment changed.
     python -m wilson_suite.data_for_tests.translated_terms.make_translated_terms                  every setup

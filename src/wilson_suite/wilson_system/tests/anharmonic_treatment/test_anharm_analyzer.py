@@ -9,15 +9,6 @@ WATER = DataOriginInfo(source_type='gaussian', lvl_theory='HF', basis_set='STO-3
                        base_file_loc=data_dir / 'g16_h2o_HF_STO3G.out')
 VPT2_INPUTS = ['cff_rc', 'qff_rc', 'B', 'coriolis']     # force constants in cm-1, rotational, Coriolis constants
 
-'''
-compute_vpt2_states() returns list[Vibstate] and diagn dict. Vibstates energies are with anharmonic corrections
-
-compute_vpt2_states() needs:
-    - props as MolPropsCollection: cff_rc, qff_rc (cm-1), B, coriolis
-    - nc_sqrt_eigval as dict
-    - regime info - str
-    - exclude_modes list if needed
-'''
 
 def test_anharm_analyzer_vibana():
     """

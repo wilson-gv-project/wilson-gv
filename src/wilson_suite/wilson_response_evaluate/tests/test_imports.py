@@ -1,6 +1,6 @@
 """
 The evaluator takes terms already translated to axes; the tests and scripts load theirs from files (stored_terms.py).
-No file of wilson_response_evaluate or wilson_system (tests and scripts too) imports a module of FORBIDDEN, not even for
+No file of the NEW_CODE folders (tests and scripts too) imports a module of FORBIDDEN, not even for
 type hints or inside a function. make_translated_terms.py (data_for_tests/translated_terms) does, outside the
 evaluator: it writes the term files.
 Used from wilson_derive: the classes a term is made of (response_terms.VibPerturbedTerm, abstractions); the test
@@ -56,7 +56,7 @@ def test_new_code_imports_neither_the_experiment_nor_derive():
     found = [f'{p.relative_to(SUITE_ROOT)}:{line} {module}'
              for p in files for line, module in imported_modules(p.read_text(), package_of(p)) if forbidden(module)]
 
-    assert len(files) > 30      # both folders found
+    assert len(files) > 30      # the folders were found
     assert found == []
 
 

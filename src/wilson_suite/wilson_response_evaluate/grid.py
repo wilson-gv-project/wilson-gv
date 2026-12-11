@@ -161,9 +161,7 @@ def make_mesh(axis_points: AxisPoints, sparse: bool = False) -> Mesh:
 def box_slices(box: Box, axis_points: AxisPoints) -> tuple[slice, ...] | None:
     """
     Where a box sits in the grid, as index ranges: one slice per grid axis.
-    It only finds the grid points: no array is made or copied here. The caller indexes with
-    the slices, e.g. boxed_features_on_grid (evaluate.py): amplitude[slices] += the feature
-    on those points.
+    It only finds the grid points: no array is made or copied here.
 
     The slices come in the order of axis_points, the order of the grid array's dimensions (not
     the box's sorted axes), so they index the grid directly:

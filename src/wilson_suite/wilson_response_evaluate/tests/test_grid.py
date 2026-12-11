@@ -143,7 +143,7 @@ def test_make_mesh_sparse_is_the_full_mesh_without_the_repeats():
     np.testing.assert_array_equal(sparse['A'] + sparse['B'], full['A'] + full['B'])
 
 
-## box_slices (1 to 4 axes) -------------------------------------------------
+## box_slices ---------------------------------------------------------------
 # Grid points 0, 1, ..., 9 on every axis, unless a test says otherwise.
 
 # (box bounds on one axis, the cut on that axis)
@@ -281,7 +281,7 @@ def test_box_slices_needs_the_grid_axes_of_the_box(axis_points):
         box_slices(Box({'A': (2., 4.)}), axis_points)
 
 
-## Box: N dimensions (1 to 4 axes) ------------------------------------------
+## Box: N dimensions --------------------------------------------------------
 
 @pytest.mark.parametrize('ndim', NDIMS)
 def test_nd_box_contains_box_needs_every_axis(ndim):

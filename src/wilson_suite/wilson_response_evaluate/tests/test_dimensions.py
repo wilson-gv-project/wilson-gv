@@ -1,5 +1,5 @@
 """
-The evaluator with 1, 2, 3 and 4 axes. The other real-data tests are 2D only (EVV).
+The evaluator with 1, 2, 3 and 4 axes.
 
 Mock data, 1D-4D. One toy term per dimensionality, its resonance conditions a chain (A ; A+B ; A+B+C ; A+B+C+D),
 as derive writes them for pulses at different times, on a toy molecule with 2 modes and states up to
@@ -270,7 +270,7 @@ def test_ir_absorption_flat_terms_make_one_feature_next_to_12_peaks(ir_absorptio
 def test_ir_absorption_polhess_term_by_hand(ir_absorption):
     """
     Term 0, 1/4 * polhess_(a,a) / <a>, numpy only: 1/4 * sum over a of <polhess>[a, a] / w_a. Rank 2, both fields
-    along x: <T_xx> = trace(T) / 3. w_a: the harmonic frequency (nc_sqrt_eigval, see Decisions), in Eh.
+    along x: <T_xx> = trace(T) / 3. w_a: the harmonic frequency (nc_sqrt_eigval), in Eh.
     """
     _, _, result = ir_absorption
     polhess, w_cm = np.asarray(result.molsys.mol_props['polhess'].vals), result.molsys.eigenvals

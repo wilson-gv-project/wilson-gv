@@ -24,7 +24,6 @@ The peak heights (get_intensity), the amplitude reaching into window_box (amplit
 and the feat_box sizes take the line shape from lineshape.py, as the grid does.
 
 The whole flow, from terms to the plot, is drawn in the pipeline.py docstring.
-Takes Box from grid.py and the line shape from lineshape.py; neither imports from here.
 """
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Sequence
@@ -421,8 +420,7 @@ def amplitude_half_widths(window_box: Box, features: Sequence[SpectralFeature], 
 
     The knobs (to check a setting, compare the result with evaluate.all_features_on_grid,
     which leaves nothing out):
-        dynrange              the plot's dynamic range, max / floor, e.g. 500. Required: it says
-                              what the plot shows.
+        dynrange              the plot's dynamic range, max / floor, e.g. 500. Required.
         eps                   the allowed error, as a fraction of the floor. Smaller: bigger
                               feat_boxes, more accurate, slower (more features kept; with
                               cut_tails=True also more grid points per feat_box).
@@ -601,8 +599,6 @@ class SpectralWindow:
             - a weak feature stays, however weak
             - a feature whose rows cancel (amplitude 0) stays, as a record of the
               cancellation; it adds nothing to the grid
-            - a term with coefficient 0 never becomes a row (build_contributions puts it
-              in `zero`), so it never becomes a feature
 
         e.g. half-width 55 cm-1, window_box A (0, 10): a feature at A = 60 is kept (its feat_box
         starts at 5), a feature at A = 70 is not (its feat_box starts at 15).
@@ -612,8 +608,7 @@ class SpectralWindow:
         window_box itself, and it goes into full_features. Its half-width is not used.
 
         Returns copies of the features, each with its feat_box; the input features stay as
-        they are. Every feature needs rows and a lineshape_param: the evaluation on the grid
-        needs both.
+        they are.
         raises ValueError if half_widths and features differ in length, if a half-width is
         below 0, or if a feature has no rows or no lineshape_param.
         """
