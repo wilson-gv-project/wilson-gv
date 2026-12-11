@@ -2,6 +2,7 @@ import copy
 from dataclasses import dataclass
 from collections.abc import Sequence
 from ..wilson_experiment.experiment_abstractions import SpecDetector
+from ..wilson_utils.unit_convertor import per_cm_x_fs
 from math import floor, ceil, inf
 import numpy as np
 import time
@@ -353,6 +354,14 @@ class SpectralIntegration:
 
     def __post_init__(self):
 
+        print('int r scan', self.int_ranges_scan)
+        print('pulse b scan', self.pulse_banks_scan)
+        print('rsp results', self.rsp_results)
+        print('rsp skip r', self.rsp_skip_ranges)
+        print('res', self.resolution)
+        print('style', self.style)
+        print('do parallel', self.do_parallel)
+
         # Check if there is actually any integration to do
         if len(self.int_ranges_coll.keys()) == 0:
             raise ValueError('No collective integration ranges')
@@ -369,7 +378,7 @@ class SpectralIntegration:
         # Get integration results
         self.freq_pts, self.amplitudes_freq, self.intensities_freq, self.t_pts, self.amplitudes_time, self.intensities_time, self.integrated_intensities_time = self.__integrate_all_tasks()
 
-        # TODO: Based on detector, here choose (possibly a subset) of the integration results to present as
+        # Based on what the detector is capturing, assign the appropriate results as detected results
         if self.detector.detection_method == 'freq':
             self.detected_result = self.intensities_freq
 
@@ -435,8 +444,7 @@ class SpectralIntegration:
 
         if self.int_strategy == 'sum_freq':
 
-            # FIXME: Clear up confusing use of "range", "points"
-
+            # TODO: Clear up confusing use of "range", "points"
             # Go through collective pulse ranges and determine the achievable sum-frequency
             # range over the experiment
 
@@ -481,11 +489,20 @@ class SpectralIntegration:
             # Sumfreq starts/ends at grid points
             sumfreq_points = [round(sumfreq_range[0]/self.resolution), round(sumfreq_range[1]/self.resolution)]
 
-            # Plot points
-            sumfreq_plot_points = np.linspace(sumfreq_points[0], sumfreq_points[1], sumfreq_points[1] - sumfreq_points[0] + 1)
+            # Sum-frequency plot points
+            sumfreq_plot_points = self.resolution * np.arange(sumfreq_points[0], sumfreq_points[1] + 1)
 
-            # FIXME: Now just a range, get appropriate steps (REF "dt" fixme below)
-            t_plot_points = np.arange(0, sumfreq_points[1] - sumfreq_points[0] + 1, 1)
+            # Number of points for padded results:
+            nt = 2 * max(abs(sumfreq_points[0]), abs(sumfreq_points[1])) + 1
+
+            # Time increment in fs given frequency increment (self.resolution) in cm^-1
+            dt = 2.0 * np.pi * per_cm_x_fs / (nt * self.resolution)
+
+            # For scaling summations w.r.t. the differential: Accounts for the freq domain step being non-unit
+            dw_measure = self.resolution / np.sqrt(2.0 * np.pi)
+
+            # Time-domain plot points
+            t_plot_points = np.arange(0, nt) * dt
 
             # Main integration calls, initialize result holders
             amplitude_results_freq_ocmpi = {}
@@ -544,6 +561,9 @@ class SpectralIntegration:
                         parallel=self.do_parallel
                     )
 
+                    # Scale the "integrated" (actually summed) results by the measure factor for each fold of summation
+                    amplitude_results_freq_ocmpi[scan_elem][ocmpi] *= dw_measure ** (len(pulses_on_grid) - 1)
+
                     amplitude_results_freq[scan_elem] += amplitude_results_freq_ocmpi[scan_elem][ocmpi]
 
             intensity_results_freq = {}
@@ -554,20 +574,18 @@ class SpectralIntegration:
             for scan_elem in amplitude_results_freq:
 
                 # Frequency-domain intensities
-                intensity_results_freq[scan_elem] = np.square(np.absolute(amplitude_results_freq[scan_elem]))
+                intensity_results_freq[scan_elem] = per_cm_x_fs * np.square(np.absolute(amplitude_results_freq[scan_elem]))
 
                 # Time-domain amplitudes
                 # Fourier transform to time domain after padding
-
-                amplitude_results_time[scan_elem] =\
-                    np.array(np.fft.fft(np.fft.fftshift(pad_for_ft(amplitude_results_freq[scan_elem], sumfreq_points))))
+                amplitude_results_time[scan_elem] = dw_measure * \
+                    np.array(np.fft.fft(np.fft.ifftshift(pad_for_ft(amplitude_results_freq[scan_elem], sumfreq_points))))
 
                 # Time-domain intensities
                 intensity_results_time[scan_elem] = np.square(np.absolute(amplitude_results_time[scan_elem]))
 
                 # Time-domain integrated intensities
-                # FIXME: Determine and use appropriate dt for correct proportionality and time range
-                int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem])
+                int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem], dx = dt)
 
             return (sumfreq_plot_points, amplitude_results_freq, intensity_results_freq,
                     t_plot_points, amplitude_results_time, intensity_results_time,

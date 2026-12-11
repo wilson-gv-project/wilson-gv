@@ -238,7 +238,7 @@ class EmPulse:
     env: String: Pulse time-domain envelope type: The only current valid choice is "gaussian".
     maxstr: Float: Pulse amplitude at maximum of envelope. Default: Zero strength
     tc: Float: Point in time at which pulse envelope is at maximum
-    cf: float: Carrier (angular) frequency
+    cf: float: Carrier (angular) frequency: Defined by convention as having phase zero at tc
     dev: float: Time deviation parameter (e.g. time-domain sqrt(variance) of Gaussian pulse: In other functions using
     this class with Gaussian envelopes, dev = sigma in A * e^( -(t- tc)**2 / (2 sigma^2)).
     An impulsive-like pulse can be considered as the dev -> 0.0 limit of a Gaussian pulse.
@@ -258,8 +258,8 @@ class EmPulse:
     simple polarization while still being able to distinguish slightly non-collinear wavevectors). Default: 0.0 (no
     tolerance)
 
-    overall_phase: complex number defining a unit vector in the complex plane: Overall phase of pulse, expressed as a
-    float and understood as the exponent theta of e^(i theta)
+    overall_phase: float: Extra phase factor over the phase that was established by taking the oscillation to have
+    phase zero at tc, expressed as a float and understood as the exponent theta of an e^(i theta) factor
 
     id: integer: Pulse ID label
 
@@ -397,6 +397,8 @@ class EmPulse:
         """
         Evaluate pulse amplitude in frequency space (for a scalar or range). Currently only supports Gaussian pulses.
 
+        Uses the symmetric Fourier convention
+
         w: Float or array-like: Frequency argument(s) over which to evaluate
 
         returns: Evaluated pulse amplitudes of same structure as w
@@ -409,9 +411,9 @@ class EmPulse:
 
         dev_per_cm =  self.dev / per_cm_x_fs
 
-        return ((self.maxstr * dev_per_cm) *
+        return np.exp(1.0j * self.overall_phase) * ((self.maxstr * dev_per_cm) *
                 np.exp(-( dev_per_cm ** 2 * (w - self.cf)**2.0 /2.0)) *
-                (np.exp(1.0j * self.tc * w)))
+                (np.exp(1.0j * self.tc * w / per_cm_x_fs)))
 
 
 def make_gaussian_pulse(tc: float | int, cf: float | int, dev: float | int, maxstr: float | int,
@@ -468,6 +470,8 @@ def make_compound_gaussian_pulse(p1: EmPulse, p2: EmPulse = None) -> EmPulse:
     Returns: An EmPulse instance representing the compounded pulse
     """
 
+    from ..wilson_utils.unit_convertor import per_cm_x_fs
+
     # TODO: When fully incorporating limiting pulse-shapes (fully impulsive or fully adiabatic), extend this routine
     #  accordingly
 
@@ -522,8 +526,12 @@ def make_compound_gaussian_pulse(p1: EmPulse, p2: EmPulse = None) -> EmPulse:
 
         new_pol_comp = tuple(lcppc)
 
-        # New phase is sum
-        new_overall_phase = p1.overall_phase + p2.overall_phase
+        # The individual overall phases are given with respect to the individual time centerpoints (as an additional
+        # factor over their carrier oscillation's phase, which is assumed to be zero at each such centerpoint)
+        # Therefore, the new pulse's phase has these overall individual phases plus an adjustment from keeping with the
+        # convention that all carrier oscillations are defined to be zero at the pulse centerpoint
+        new_overall_phase = p1.overall_phase + p2.overall_phase + (
+                p1.cf * (p1.tc - new_tc) + p2.cf * (p2.tc - new_tc)) / per_cm_x_fs
 
         # Update ID
         if p1.is_compound:
@@ -600,9 +608,10 @@ class ElectricField:
         else:
             self.impulsive_field = False
 
-        # Making signed field: A dictionary corresponding to pulse IDs, divided into positive/negative
+        # Making "signed field": A dictionary corresponding to pulse IDs, divided into positive/negative
         # freq/wavevector components. Negative components will have IDs = -1 * original ID.
-        # The pulses created here will be understood to have an oscillatory factor e^(i (-w_c t + k*r) or c.c.
+        # These pulses are understood as each component of an expansion of the type cos(x) = (e^ix + e^-ix) / 2, so
+        # they have an oscillatory factor e^(i (-w_c t + k*r) or c.c.
         # Organizing in dictionary when the pulse ID is also in the instance is redundant but kept for convenience
 
         signed_pulses = {}
@@ -611,12 +620,14 @@ class ElectricField:
 
             # Positive component
             signed_pulses[i.id] = copy.deepcopy(i)
+            # Factor 1/2 from the expansion
+            signed_pulses[i.id].maxstr = 0.5 * signed_pulses[i.id].maxstr
 
-            # Negative component
+            # Negative component with factor 1/2 from the expansion
             # NOTE: The polarization and overall phase should be complex conjugated here as I understand it, return to
             # if there are problems
-            signed_pulses[-1 * i.id] = EmPulse(env = i.env, tc = i.tc, cf = -1 * i.cf, dev = i.dev, maxstr = i.maxstr,
-                                               wv = tuple([-1.0*j for j in i.wv]),
+            signed_pulses[-1 * i.id] = EmPulse(env = i.env, tc = i.tc, cf = -1 * i.cf, dev = i.dev,
+                                               maxstr = i.maxstr/2.0, wv = tuple([-1.0*j for j in i.wv]),
                                                pol = tuple([j.real - j.imag for j in i.pol]),
                                                overall_phase = -1 * i.overall_phase, id = -1 * i.id,
                                                tol_wv_pol_nonort=i.tol_wv_pol_nonort)

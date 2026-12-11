@@ -295,7 +295,6 @@ class WilsonSimulation:
                                             )
                                           )
 
-
             # Register results and max
             rsp_results[ocmpi] = rsp_result
             rsp_maxes[ocmpi] = np.amax(np.abs(rsp_result.amplitude))
@@ -311,7 +310,11 @@ class WilsonSimulation:
          these for rank 2", and so on: Might fit better with the integration recursion's use of this and sparsify
          the integration further
 
+        TODO: (Claude suggestion) Account for differing pulse strengths when comparing different interactions
+         (in particular, different-order interactions)
+
         TODO: Can rename to skip elements? Will wait until first pass at nesting
+
         Returns: skip_ranges: {ocmpi: {rsp fn rank: set(skippable elements}}
         """
 

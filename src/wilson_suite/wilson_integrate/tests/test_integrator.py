@@ -228,6 +228,7 @@ def test_pad_for_ft():
     # Mock data to be used in padding
     w_data = np.ones((5,))
 
+    # Should here give a 13 point range with w_data at the end
     grid_range_a = [2, 6]
     padded = pad_for_ft(w_data, grid_range_a)
     expected = np.array([0., 0., 0., 0., 0., 0., 0., 0., 1., 1., 1., 1., 1.])
@@ -236,6 +237,7 @@ def test_pad_for_ft():
     for i in range(len(expected)):
         assert padded[i] == expected[i]
 
+    # Should here give a 9 point range with w_data at the end
     grid_range_b = [0, 4]
     padded = pad_for_ft(w_data, grid_range_b)
     expected = np.array([0., 0., 0., 0., 1., 1., 1., 1., 1.])
@@ -244,6 +246,7 @@ def test_pad_for_ft():
     for i in range(len(expected)):
         assert padded[i] == expected[i]
 
+    # Should here give a 5 point range with only w_data (no padding added)
     grid_range_c = [-2, 2]
     padded = pad_for_ft(w_data, grid_range_c)
     expected = np.array([1., 1., 1., 1., 1.])
@@ -252,6 +255,7 @@ def test_pad_for_ft():
     for i in range(len(expected)):
         assert padded[i] == expected[i]
 
+    # Should here give a 7 point range with w_data at the beginning
     grid_range_d = [-3, 1]
     padded = pad_for_ft(w_data, grid_range_d)
     expected = np.array([1., 1., 1., 1., 1., 0., 0.,])
@@ -262,8 +266,12 @@ def test_pad_for_ft():
 
 def test_spectral_integration():
 
-    # Can construct same simple rsp case and pulses as for the integration fn, assert match
     # Test that freq intensities make time intensities and integr. intensities under resp. fft, num. integration
+    # By previous tests I can take assume the integrator itself and FT padding is working
+    # I can therefore take out rsp values, pulses and their points and call the integrator directly
+    # The results (amplitudes_freq) should match what I get from SpectralIntegration
+    # Can then independently make the other integration-derived results
+    # Also test other incidental attributes (integration strategy, freq pts, t pts)
 
     pass
 
