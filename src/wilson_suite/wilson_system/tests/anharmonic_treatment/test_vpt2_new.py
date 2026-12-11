@@ -46,21 +46,25 @@ def test_anharm_corr_energies_excludedmodes():
     quartic_forcefield = np.linspace(11, 92, 81).reshape(3,3,3,3)
     rot_const = []
 
-    anharm_corr_energies(harmonic_energies=harmonic_energies,
-                         cubic_forcefield=cubic_forcefield,
-                         quartic_forcefield=quartic_forcefield,
-                         rotational_constant=rot_const,
-                         coriolis_constant=None,
-                         anharmonic_type='GVPT2',
-                         list2exclude=[])
+    (fund_all, *_), _ = anharm_corr_energies(harmonic_energies=harmonic_energies,
+                                             cubic_forcefield=cubic_forcefield,
+                                             quartic_forcefield=quartic_forcefield,
+                                             rotational_constant=rot_const,
+                                             coriolis_constant=None,
+                                             anharmonic_type='GVPT2',
+                                             list2exclude=[])
 
-    anharm_corr_energies(harmonic_energies=harmonic_energies,
-                         cubic_forcefield=cubic_forcefield,
-                         quartic_forcefield=quartic_forcefield,
-                         rotational_constant=rot_const,
-                         coriolis_constant=None,
-                         anharmonic_type='GVPT2',
-                         list2exclude=[1])
+    (fund_excl, *_), _ = anharm_corr_energies(harmonic_energies=harmonic_energies,
+                                              cubic_forcefield=cubic_forcefield,
+                                              quartic_forcefield=quartic_forcefield,
+                                              rotational_constant=rot_const,
+                                              coriolis_constant=None,
+                                              anharmonic_type='GVPT2',
+                                              list2exclude=[1])
+
+    assert fund_excl[1] == 0.0
+    for mode in (0, 2):
+        assert not np.isclose(fund_excl[mode], fund_all[mode])
 
 
 def test_diag_quartic_zero():
