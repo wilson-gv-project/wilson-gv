@@ -336,8 +336,6 @@ def calculate_avrg_tensor_einsum(avrg_expression: 'PropsCollection',
     The recipe comes from the lab side, with the same numbering: the experiment lists its polarizations as
     (detector, pulse 1, pulse 2, ...) (all_polarizations, experiment_abstractions.py), and laser_pol and the
     recipe are made from that list. So key position k and op.o = k both mean "the field of slot k".
-        Not yet for ranks 3, 5 and 6: get_pol_tensor reverses the slots (FIXME). Ranks 2 and 4 are not affected. 
-
         1. subscripts from the expression (make_avrg_einsum_subscripts), for the example: 'bIL,aJ,cK,IJKL->abc'
         2. W: the recipe {(i_0, i_1, ...): coefficient} as a dense 3 x 3 x ... array, one axis per slot;
            0 where the recipe has no entry

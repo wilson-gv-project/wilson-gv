@@ -3,8 +3,92 @@ import pytest
 
 from wilson_suite.wilson_orientational_averaging import averaging
 
+def test_get_pol_tensor():
 
-def test_pol_laser():
+    # Various polarizations
+    p1 = [1.0, 0.0, 0.0]
+    p2 = [0.0, 1.0, 0.0]
+    p3 = [0.0, 0.0, 1.0]
+    p4 = [0.0, 1.0, 0.0]
+
+    pol = [p1, p2, p3]
+    pol_tensor = averaging.get_pol_tensor(pol_tensor=1.0, pol=pol)
+
+    # Result would when reshaped correspond to a 1 at element (counting from 1)
+    # (1, 2, 3) (ref. nonzero elements of p1 to p3) and zero elsewhere
+    p_ref =  [0., 0., 0.,
+              0., 0., 1.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.]
+
+    assert len(p_ref) == len(pol_tensor)
+
+    for i in range(len(p_ref)):
+        assert p_ref[i] == pol_tensor[i]
+
+    pol = [p1, p3, p2]
+    pol_tensor = averaging.get_pol_tensor(pol_tensor=1.0, pol=pol)
+
+    # Result would when reshaped correspond to a 1 at element
+    # (1, 3, 2) (ref. nonzero elements of p1 to p3) and zero elsewhere
+    p_ref =  [0., 0., 0.,
+              0., 0., 0.,
+              0., 1., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.,
+              0., 0., 0.]
+
+    assert len(p_ref) == len(pol_tensor)
+
+    for i in range(len(p_ref)):
+        assert p_ref[i] == pol_tensor[i]
+
+
+    pol = [p1, p2]
+    pol_tensor = averaging.get_pol_tensor(pol_tensor=1.0, pol=pol)
+
+    # Result would when reshaped correspond to a 1 at element
+    # (1, 2) (ref. nonzero elements of p1 and p2) and zero elsewhere
+    p_ref = [0., 1., 0.,
+             0., 0., 0.,
+             0., 0., 0.]
+
+    assert len(p_ref) == len(pol_tensor)
+
+    for i in range(len(p_ref)):
+        assert p_ref[i] == pol_tensor[i]
+
+    pol = [p1, p2, p3, p4]
+    pol_tensor = averaging.get_pol_tensor(pol_tensor=1.0, pol=pol)
+
+    # Result would when reshaped correspond to a 1 at element
+    # (1, 3, 2, 1) (ref. nonzero elements of p1 to p4) and zero elsewhere
+    p_ref = [0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 1., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.,
+             0., 0., 0., 0., 0., 0., 0., 0., 0.]
+
+
+    assert len(p_ref) == len(pol_tensor)
+
+    for i in range(len(p_ref)):
+        assert p_ref[i] == pol_tensor[i]
+
+
+def test_get_pol_laser():
 
     # Unit polarization vectors
 
@@ -53,6 +137,15 @@ def test_pol_laser():
 
     pol_yxyy =  [pol_y, pol_x, pol_y, pol_y]
     assert averaging.get_pol_laser(pol_yxyy) == [0.0, 0.0, 0.0]
+
+def test_meso_iso_f_element():
+
+    pass
+
+def test_make_iso_f_element():
+
+    pass
+
 
 def test_getGeneralPolarizationAveragingExpression():
 
