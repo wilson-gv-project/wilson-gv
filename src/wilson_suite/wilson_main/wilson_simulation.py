@@ -7,12 +7,138 @@ from ..wilson_utils.common_labels import cap_alpha_labels
 from ..wilson_derive.term_var_translate import simple_term_axis_translation
 from ..wilson_response_evaluate.pipeline import evaluate_response_terms, spectrum_on_grid
 from ..wilson_response_evaluate.features import amplitude_half_widths
-from math import floor, ceil
+from math import floor, ceil, inf
 import numpy as np
 import copy
-import matplotlib.pyplot as plt
-import matplotlib.colors as colors
-from mayavi import mlab
+
+def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
+    """
+    By a threshold parameter deriving from integration_skip_rsp_dynrange, determine elements of each
+    rank of each response function falling beneath (and thuse considered skippable during integration)
+
+    thres: float or int: Threshold value under which elements are considered skippable
+
+    TODO: Can make "conditional" skip as "skip these for rank 1, but for each passing element for rank 1, skip
+     these for rank 2", and so on: Might fit better with the integration recursion's use of this and sparsify
+     the integration further
+
+    TODO: (Claude suggestion) Account for differing pulse strengths when comparing different interactions
+     (in particular, different-order interactions)
+
+    TODO: Can rename to skip elements? Will wait until first pass at nesting
+
+    Returns: skip_ranges: {ocmpi: {rsp fn rank: set(skippable elements}}
+    """
+
+    skip_ranges = {}
+
+    # NOTE: For now hardcoded 1D, 2D, 3D cases, can extend if ever needed
+    for ocmpi in rsp_results:
+
+        rsp_abs = np.abs(rsp_results[ocmpi].amplitude)
+
+        skip_ranges[ocmpi] = {}
+
+        if len(rsp_abs.shape) == 1:
+
+            skip_ranges[ocmpi][0] = set()
+
+            for i in range(rsp_abs.shape[0]):
+                if rsp_abs[i] > thres:
+                    continue
+                skip_ranges[ocmpi][0].add(i)
+
+        elif len(rsp_abs.shape) == 2:
+
+            skip_ranges[ocmpi][0] = set()
+
+            for i in range(rsp_abs.shape[0]):
+
+                skip_candidate = True
+
+                for j in range(rsp_abs.shape[1]):
+                    if rsp_abs[i, j] > thres:
+                        skip_candidate = False
+                        break
+
+                if skip_candidate:
+                    skip_ranges[ocmpi][0].add(i)
+
+            skip_ranges[ocmpi][1] = set()
+
+            for i in range(rsp_abs.shape[1]):
+
+                skip_candidate = True
+
+                for j in range(rsp_abs.shape[0]):
+                    if rsp_abs[j, i] > thres:
+                        skip_candidate = False
+                        break
+
+                if skip_candidate:
+                    skip_ranges[ocmpi][1].add(i)
+
+        elif len(rsp_abs.shape) == 3:
+
+            skip_ranges[ocmpi][0] = set()
+
+            for i in range(rsp_abs.shape[0]):
+
+                skip_candidate = True
+
+                for j in range(rsp_abs.shape[1]):
+                    for k in range(rsp_abs.shape[2]):
+                        if rsp_abs[i, j, k] > thres:
+                            skip_candidate = False
+                            break
+
+                    if not skip_candidate:
+                        break
+
+                if skip_candidate:
+                    skip_ranges[ocmpi][0].add(i)
+
+            skip_ranges[ocmpi][1] = set()
+
+            for i in range(rsp_abs.shape[1]):
+
+                skip_candidate = True
+
+                for j in range(rsp_abs.shape[0]):
+                    for k in range(rsp_abs.shape[2]):
+                        if rsp_abs[j, i, k] > thres:
+                            skip_candidate = False
+                            break
+
+                    if not skip_candidate:
+                        break
+
+                if skip_candidate:
+                    skip_ranges[ocmpi][1].add(i)
+
+            skip_ranges[ocmpi][2] = set()
+
+            for i in range(rsp_abs.shape[2]):
+
+                skip_candidate = True
+
+                for j in range(rsp_abs.shape[0]):
+                    for k in range(rsp_abs.shape[1]):
+                        if rsp_abs[j, k, i] > thres:
+                            skip_candidate = False
+                            break
+
+                    if not skip_candidate:
+                        break
+
+                if skip_candidate:
+                    skip_ranges[ocmpi][2].add(i)
+
+        else:
+
+            raise ValueError('Response data with > 3 dimensions not supported yet')
+
+    return skip_ranges
 
 @dataclass
 class WilsonSimulation:
@@ -86,7 +212,9 @@ class WilsonSimulation:
     integration_style: str = 'auto'
     n_dev_w_int: float | int = 5.0
     # This dynamic range is w.r.t. amplitudes and can roughly be considered as sqrt(resulting dynrange w.r.t. intensities)
-    integration_skip_rsp_dynrange = 100
+    integration_skip_rsp_dynrange: float | int = inf
+
+    quiet: bool = False
 
     def __post_init__(self):
 
@@ -105,7 +233,12 @@ class WilsonSimulation:
         # TODO: The "skip ranges" data is mainly relevant for integration but is not very demanding to calculate:
         #  Consider putting this inside the do_integration clause
         # Evaluate response result and characterize/categorize zero intervals
-        self.rsp_skip_ranges = self.__find_rsp_skip_ranges()
+
+        self.rsp_skip_ranges = find_rsp_skip_ranges(self.rsp_results,
+                                                    np.amax(
+                                                        np.array([self.rsp_maxes[i] for i in self.rsp_maxes])) /
+                                                        self.integration_skip_rsp_dynrange
+                                                    )
 
         if self.do_integration:
 
@@ -301,137 +434,6 @@ class WilsonSimulation:
 
         return rsp_results, rsp_maxes
 
-    def __find_rsp_skip_ranges(self):
-        """
-        By a threshold parameter deriving from integration_skip_rsp_dynrange, determine elements of each
-        rank of each response function falling beneath (and thuse considered skippable during integration)
-
-        TODO: Can make "conditional" skip as "skip these for rank 1, but for each passing element for rank 1, skip
-         these for rank 2", and so on: Might fit better with the integration recursion's use of this and sparsify
-         the integration further
-
-        TODO: (Claude suggestion) Account for differing pulse strengths when comparing different interactions
-         (in particular, different-order interactions)
-
-        TODO: Can rename to skip elements? Will wait until first pass at nesting
-
-        Returns: skip_ranges: {ocmpi: {rsp fn rank: set(skippable elements}}
-        """
-
-        # Global maximum of response functions and resulting threshold based on dynamic range parameter
-        global_max = np.amax(np.array([self.rsp_maxes[i] for i in self.rsp_maxes]))
-        global_thres = global_max/self.integration_skip_rsp_dynrange
-
-        skip_ranges = {}
-
-        # NOTE: For now hardcoded 1D, 2D, 3D cases, can extend if ever needed
-        for ocmpi in self.rsp_results:
-
-            rsp_abs = np.abs(self.rsp_results[ocmpi].amplitude)
-
-            skip_ranges[ocmpi] = {}
-
-            if len(rsp_abs.shape) == 1:
-
-                skip_ranges[ocmpi][0] = set()
-
-                for i in range(rsp_abs.shape[0]):
-                    if rsp_abs[i] > global_thres:
-                        continue
-                    skip_ranges[ocmpi][0].add(i)
-
-            elif len(rsp_abs.shape) == 2:
-
-                skip_ranges[ocmpi][0] = set()
-
-                for i in range(rsp_abs.shape[0]):
-
-                    skip_candidate = True
-
-                    for j in range(rsp_abs.shape[1]):
-                        if rsp_abs[i, j] > global_thres:
-                            skip_candidate = False
-                            break
-
-                    if skip_candidate:
-                        skip_ranges[ocmpi][0].add(i)
-
-                skip_ranges[ocmpi][1] = set()
-
-                for i in range(rsp_abs.shape[1]):
-
-                    skip_candidate = True
-
-                    for j in range(rsp_abs.shape[0]):
-                        if rsp_abs[j, i] > global_thres:
-                            skip_candidate = False
-                            break
-
-                    if skip_candidate:
-                        skip_ranges[ocmpi][1].add(i)
-
-            elif len(rsp_abs.shape) == 3:
-
-                skip_ranges[ocmpi][0] = set()
-
-                for i in range(rsp_abs.shape[0]):
-
-                    skip_candidate = True
-
-                    for j in range(rsp_abs.shape[1]):
-                        for k in range(rsp_abs.shape[2]):
-                            if rsp_abs[i, j, k] > global_thres:
-                                skip_candidate = False
-                                break
-
-                        if not skip_candidate:
-                            break
-
-                    if skip_candidate:
-                        skip_ranges[ocmpi][0].add(i)
-
-                skip_ranges[ocmpi][1] = set()
-
-                for i in range(rsp_abs.shape[1]):
-
-                    skip_candidate = True
-
-                    for j in range(rsp_abs.shape[0]):
-                        for k in range(rsp_abs.shape[2]):
-                            if rsp_abs[j, i, k] > global_thres:
-                                skip_candidate = False
-                                break
-
-                        if not skip_candidate:
-                            break
-
-                    if skip_candidate:
-                        skip_ranges[ocmpi][1].add(i)
-
-                skip_ranges[ocmpi][2] = set()
-
-                for i in range(rsp_abs.shape[2]):
-
-                    skip_candidate = True
-
-                    for j in range(rsp_abs.shape[0]):
-                        for k in range(rsp_abs.shape[1]):
-                            if rsp_abs[j, k, i] > global_thres:
-                                skip_candidate = False
-                                break
-
-                        if not skip_candidate:
-                            break
-
-                    if skip_candidate:
-                        skip_ranges[ocmpi][2].add(i)
-
-            else:
-
-                raise ValueError('Response data with > 3 dimensions not supported yet')
-
-        return skip_ranges
-
 
     def __get_integrated_results(self):
         """
@@ -448,267 +450,7 @@ class WilsonSimulation:
                                           self.rsp_skip_ranges,
                                           self.w_resolution,
                                           self.integration_style,
-                                          do_parallel=self.do_parallel_integration)
+                                          do_parallel = self.do_parallel_integration,
+                                          quiet = self.quiet)
 
         return int_results
-
-    def present_results(self, plot_response = False,
-                        plot_freq_intensities = False,
-                        plot_time_intensities: bool = False,
-                        plot_integrated_time_intensities: bool = False):
-        """
-        Lightweight method to present some of the key results. For now only plotting real-valued quantities.
-
-        Boolean switches (all default False):
-
-        plot_response: Plot response function intensities?
-
-        plot_freq_intensities: Plot pulse-integrated frequency-domain intensities?
-
-        plot_time_intensities: Plot pulse-integrated time-domain intensities?
-
-        plot_integrated_time_intensities: Plot pulse- and time-integrated time-domain intensities?
-
-        Produces: Various plots according to switches
-
-        TODO: Work out something for plotting amplitudes? Also, abstract 1D, 2D, 3D simple plots to separate routines
-        to avoid repetition? Also have something to plot the pulses?
-        """
-
-        if plot_response:
-
-            # Plot 1D and 2D response functions
-            ocmpi_ctr = 0
-
-            # TODO: Consider how to represent axes w.r.t. wavevectors/phase-matching? Optionally use coeffs for
-            #  axis ranges? (Correspondence with plots w.r.t. scan carrier freqs.)
-
-            for ocmpi in self.rsp_results:
-
-                ocmpi_ctr += 1
-
-                curr_rsp = self.rsp_results[ocmpi]
-
-                rsp_dim = len(curr_rsp.amplitude.shape)
-
-                rsp_intensities = np.square(np.absolute(self.rsp_results[ocmpi].amplitude))
-
-                if rsp_dim == 1:
-
-                    plt.plot(curr_rsp.axis_points[cap_alpha_labels[0]], rsp_intensities)
-                    plt.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
-                    plt.close()
-
-                elif rsp_dim == 2:
-
-                    z_max = np.amax(rsp_intensities)
-                    spec_fig = plt.figure(figsize=(6, 6))
-                    ax_def = spec_fig.add_subplot(1, 1, 1)
-                    # Logarithmic plot
-
-                    palette = ax_def.pcolor(curr_rsp.axis_points[cap_alpha_labels[1]],
-                                                  curr_rsp.axis_points[cap_alpha_labels[0]],
-                                                  rsp_intensities,
-                                                  norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                                                  cmap='hot_r', shading='nearest')
-
-                    ax_def.set_aspect('equal')
-                    colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-                    spec_fig.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
-
-                    plt.close(spec_fig)
-
-                elif rsp_dim == 3:
-
-                    r1, r2, r3 = np.meshgrid(curr_rsp.axis_points[cap_alpha_labels[0]],
-                                             curr_rsp.axis_points[cap_alpha_labels[1]],
-                                             curr_rsp.axis_points[cap_alpha_labels[2]],)
-                    res_field = mlab.pipeline.scalar_field(r1, r2, r3, rsp_intensities)
-                    mlab.pipeline.volume(res_field, vmin=min(res_field), vmax=max(res_field))
-                    mlab.axes()
-                    mlab.savefig('rsp_intensities_' + str(ocmpi_ctr) + '.png', dpi=180)
-                    mlab.close()
-
-
-                else:
-
-                    print('Dimensionality > 3 plotting not supported')
-
-        exp = self.core.experiment
-
-        scan_dimensionality = len(exp.field_analyses.shape)
-
-        scan_dimensions = list(self.core.experiment.field_analyses.shape)
-
-        # TODO for scan dimensions: Decide how to report which attribute was scanned
-        #  For now only reporting carrier freq scans with one scan object per scan
-
-        if not all([len(i.scan_objs) == 1 for i in self.core.experiment.scans]):
-            return
-
-        for scan in exp.scans:
-            if not scan.scan_objs[0].category == 'pulse' and scan.scan_objs[0].subcategory == 'cf':
-                return
-
-        scan_ranges = []
-
-        for i in range(scan_dimensionality):
-
-            scan_ranges.append(np.array(
-            [j * exp.scans[i].scan_objs[0].coeff + exp.field.pulses[exp.scans[i].scan_objs[0].id].cf
-             for j in exp.scans[i].range]))
-
-
-        if plot_freq_intensities:
-
-            if scan_dimensionality + 1 > 3:
-                print('Dimensionality > 3 plotting not yet supported')
-
-            else:
-
-                if scan_dimensionality == 0:
-
-                    plt.plot(self.int_results.freq_pts, self.int_results.intensities_freq)
-                    plt.savefig('freq_intensities.png', dpi=180)
-                    plt.close()
-
-                else:
-
-                    # NOTE: I make a convention here to have the first ranks correspond to scan points (and the last be
-                    # detector points)
-
-                    # Initializing results holder
-                    res_for_plot = np.zeros(tuple(scan_dimensions) + (len(self.int_results.freq_pts),))
-
-                    # Fill results
-                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
-                        for freq_pt in range(len(self.int_results.freq_pts)):
-                            res_for_plot[scan_elem + (freq_pt,)] = self.int_results.intensities_freq[scan_elem][freq_pt]
-
-                    if scan_dimensionality == 1:
-
-                        z_max = np.amax(self.int_results.intensities_freq)
-                        spec_fig = plt.figure(figsize=(6, 6))
-                        ax_def = spec_fig.add_subplot(1, 1, 1)
-
-                        palette = ax_def.pcolor(scan_ranges[0], self.int_results.freq_pts,
-                                                res_for_plot,
-                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                                                cmap='hot_r', shading='nearest')
-
-                        ax_def.set_aspect('equal')
-                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-                        spec_fig.savefig('freq_intensities.png', dpi=180)
-                        plt.close(spec_fig)
-
-                    elif scan_dimensionality == 2:
-
-                        s1, s2, w = np.meshgrid(scan_ranges[0], scan_ranges[1], self.int_results.freq_pts)
-                        res_field = mlab.pipeline.scalar_field(s1, s2, w, res_for_plot)
-                        mlab.pipeline.volume(res_field, vmin = min(res_field), vmax = max(res_field))
-                        mlab.axes()
-                        mlab.savefig('freq_intensities.png', dpi=180)
-                        mlab.close()
-
-        if plot_time_intensities:
-
-            if scan_dimensionality + 1 > 3:
-                print('Dimensionality > 3 plotting not yet supported')
-
-            else:
-
-                if scan_dimensionality == 0:
-
-                    plt.plot(self.int_results.t_pts, self.int_results.intensities_time)
-                    plt.savefig('time_intensities.png', dpi=180)
-                    plt.close()
-
-                else:
-
-                    # NOTE: Again convention here to have the first ranks correspond to scan points (and the last be
-                    # detector points)
-
-                    # Initializing results holder
-                    res_for_plot = np.zeros(tuple(scan_dimensions + (len(self.int_results.t_pts),)))
-
-                    # Fill results
-                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
-                        for t_pt in range(len(self.int_results.t_pts)):
-                            res_for_plot[scan_elem + (t_pt,)] = self.int_results.intensities_time[scan_elem][t_pt]
-
-                    if scan_dimensionality == 1:
-
-                        z_max = np.amax(self.int_results.intensities_time)
-                        spec_fig = plt.figure(figsize=(6, 6))
-                        ax_def = spec_fig.add_subplot(1, 1, 1)
-
-                        palette = ax_def.pcolor(scan_ranges[0], self.int_results.t_pts,
-                                                res_for_plot,
-                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                                                cmap='hot_r', shading='nearest')
-
-                        ax_def.set_aspect('equal')
-                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-                        spec_fig.savefig('time_intensities.png', dpi=180)
-                        plt.close(spec_fig)
-
-                    elif scan_dimensionality == 2:
-
-                        s1, s2, t = np.meshgrid(scan_ranges[0], scan_ranges[1], self.int_results.t_pts)
-                        res_field = mlab.pipeline.scalar_field(s1, s2, t, res_for_plot)
-                        mlab.pipeline.volume(res_field, vmin = min(res_field), vmax = max(res_field))
-                        mlab.axes()
-                        mlab.savefig('time_intensities.png', dpi=180)
-                        mlab.close()
-
-        if plot_integrated_time_intensities:
-
-            if scan_dimensionality > 3:
-                print('Dimensionality > 3 plotting not yet supported')
-
-            else:
-
-                if scan_dimensionality == 0:
-
-                    print('Integrated intensity:', self.int_results.integrated_intensities_time)
-
-                else:
-
-                    # Initializing results holder
-                    res_for_plot = np.zeros(tuple(scan_dimensions))
-
-                    # Fill results
-                    for scan_elem in np.ndindex(self.core.experiment.field_analyses.shape):
-
-                        res_for_plot[scan_elem] = self.int_results.integrated_intensities_time[scan_elem]
-
-                    if scan_dimensionality == 1:
-
-                        plt.plot(scan_ranges[0], res_for_plot)
-                        plt.savefig('integrated_time_intensities.png', dpi=180)
-                        plt.close()
-
-                    elif scan_dimensionality == 2:
-
-                        z_max = np.amax(self.int_results.integrated_intensities_time)
-                        spec_fig = plt.figure(figsize=(6, 6))
-                        ax_def = spec_fig.add_subplot(1, 1, 1)
-
-                        palette = ax_def.pcolor(scan_ranges[1], scan_ranges[0],
-                                                res_for_plot,
-                                                norm=colors.LogNorm(vmin=z_max / 1000, vmax=z_max),
-                                                cmap='hot_r', shading='nearest')
-
-                        ax_def.set_aspect('equal')
-                        colorbar = spec_fig.colorbar(palette, ax=ax_def, extend='max')
-                        spec_fig.savefig('integrated_time_intensities.png', dpi=180)
-                        plt.close(spec_fig)
-
-                    elif scan_dimensionality == 3:
-
-                        s1, s2, s3 = np.meshgrid(scan_ranges[0], scan_ranges[1], scan_ranges[2])
-                        res_field = mlab.pipeline.scalar_field(s1, s2, s3, res_for_plot)
-                        mlab.pipeline.volume(res_field, vmin=min(res_field), vmax=max(res_field))
-                        mlab.axes()
-                        mlab.savefig('integrated_time_intensities.png', dpi=180)
-                        mlab.close()

@@ -344,6 +344,8 @@ class SpectralIntegration:
 
     do_parallel: bool = False
 
+    quiet: bool = False
+
     # FIXME: Provisional design choice: If data is to be yielded in the time domain
     # with "direct" integration, an additional grid of time points should be provided
     # This is an incomplete solution because a) the detector may specify a desired range
@@ -353,14 +355,6 @@ class SpectralIntegration:
     suppl_t_grid: Sequence | None = None
 
     def __post_init__(self):
-
-        print('int r scan', self.int_ranges_scan)
-        print('pulse b scan', self.pulse_banks_scan)
-        print('rsp results', self.rsp_results)
-        print('rsp skip r', self.rsp_skip_ranges)
-        print('res', self.resolution)
-        print('style', self.style)
-        print('do parallel', self.do_parallel)
 
         # Check if there is actually any integration to do
         if len(self.int_ranges_coll.keys()) == 0:
@@ -513,7 +507,9 @@ class SpectralIntegration:
 
                 # Progress printing, keep until more consistent handling later
                 ctime = time.time()
-                print('Scan element:', scan_elem)
+
+                if not self.quiet:
+                    print('Scan element:', scan_elem)
 
                 # Individual scan element result holders
                 amplitude_results_freq[scan_elem] = np.zeros((sumfreq_points[1] - sumfreq_points[0] + 1,), dtype=complex)
@@ -585,7 +581,7 @@ class SpectralIntegration:
                 intensity_results_time[scan_elem] = np.square(np.absolute(amplitude_results_time[scan_elem]))
 
                 # Time-domain integrated intensities
-                int_results_time_integrated[scan_elem] = scint.trapezoid(intensity_results_time[scan_elem], dx = dt)
+                int_results_time_integrated[scan_elem] = dt * np.sum(intensity_results_time[scan_elem])
 
             return (sumfreq_plot_points, amplitude_results_freq, intensity_results_freq,
                     t_plot_points, amplitude_results_time, intensity_results_time,

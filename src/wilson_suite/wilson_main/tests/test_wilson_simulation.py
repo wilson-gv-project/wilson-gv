@@ -1,53 +1,17 @@
-from wilson_suite.wilson_main.wilson_simulation import WilsonSimulation
+import copy
+
+from dataclasses import dataclass
+from functools import partial
+from wilson_suite.wilson_derive.term_var_translate import simple_term_axis_translation
+from wilson_suite.wilson_main.wilson_simulation import WilsonSimulation, find_rsp_skip_ranges
 from wilson_suite.wilson_main.simulation_core import SimulationCore
 from wilson_suite.wilson_system.system_data import DataOriginInfo, MolSystemData
 from wilson_suite.wilson_utils.paths import SUITE_ROOT
 from wilson_suite.wilson_utils.unit_convertor import per_cm_x_fs
-
-# A lightweight EVV experiment with two scans, one for each IR carrier frequency
-# Just a few scan points for testing
-def evv_2scan_one_magn_xtra_lite():
-
-    from wilson_suite.wilson_experiment.experiment_abstractions import (make_gaussian_pulse, ElectricField,
-                                                                        SpecDetector,
-                                                                        ScanObject, SpecScan, VibExperiment)
-
-    pulse_ir_1 = make_gaussian_pulse(tc=100.0, cf=1650.0, dev=150.0, maxstr=1.0e-5,
-                                     wv=(0.0, 0.0, 1.0), pol=(1.0, 0.0, 0.0), id=1)
-
-    pulse_ir_2 = make_gaussian_pulse(tc=500.0, cf=2400.0, dev=150.0, maxstr=1.0e-5,
-                                     wv=(0.0, 0.0, 1.0), pol=(1.0, 0.0, 0.0), id=2)
-
-    pulse_uvvis_1 = make_gaussian_pulse(tc=1200.0, cf=15000.0, dev=120.0, maxstr=1.0e-5,
-                                        wv=(0.0, 0.0, 1.0), pol=(1.0, 0.0, 0.0), id=3)
-
-    pulses = (pulse_ir_1, pulse_ir_2, pulse_uvvis_1)
-
-    field_evv = ElectricField(pulses)
-
-    detector_evv = SpecDetector(detection_method='int',
-                                detection_polarization=(1.0, 0.0, 0.0),
-                                detection_limited_to='only_specified',
-                                interaction_filter=[[-1, 2, 3]])
-
-    # Push one carrier freq
-    scan_obj_a = ScanObject('pulse', 'cf', id=1, coeff=-1.0)
-    scan_range_a = [100.0 * i for i in range(3)]
-    scan_a = SpecScan(scan_objs=(scan_obj_a,), range=scan_range_a)
-
-    # Push another carrier freq
-    scan_obj_b = ScanObject('pulse', 'cf', id=2, coeff=1.0)
-    scan_range_b = [100.0 * i for i in range(2)]
-    scan_b = SpecScan(scan_objs=(scan_obj_b,), range=scan_range_b)
-
-    return VibExperiment(field=field_evv,
-                            detector=detector_evv,
-                            scans=(scan_a, scan_b),
-                            tol_n_dev_t=2.0,
-                            tol_n_dev_w=3.0,
-                            thres_waiting_time=300.0)
-
-
+from wilson_suite.wilson_experiment.canned_experiments.evv_2scan import evv_2scan_one_magn_xtra_lite
+from wilson_suite.wilson_response_evaluate.pipeline import evaluate_response_terms, spectrum_on_grid
+from wilson_suite.wilson_response_evaluate.features import amplitude_half_widths
+import numpy as np
 
 def test_wilson_simulation():
 
@@ -64,9 +28,16 @@ def test_wilson_simulation():
 
     molsys_data = MolSystemData.from_output_file(data_origin, sim_core.props.names())
 
-    wilson_sim = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic',
-                                  do_integration=False, dynrange=1000, lineshape_param=5.0,
-                                  n_dev_w_int=4.0, w_resolution=5.0)
+    # Other setup parameters
+    w_res = 5.0
+    st_choice = 'anharmonic'
+    ls_param = 5.0
+    d_range = 1000
+    n_dev_w = 4.0
+
+    wilson_sim = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice=st_choice,
+                                  do_integration=False, dynrange=d_range, lineshape_param=ls_param,
+                                  n_dev_w_int=n_dev_w, w_resolution=w_res, quiet=True)
 
 
     # Pulses should have a reach of 4 frequency-range deviations in each direction, first assert range
@@ -138,20 +109,92 @@ def test_wilson_simulation():
     assert wilson_sim.pulse_banks_scan[(2, 0)][(-1,)].cf == -1450.
     assert wilson_sim.pulse_banks_scan[(1, 1)][(2,)].cf == 2500.
 
-    # rsp_results against separate calc.
-    # rsp maxes: Simple
+    # Test that response results match a separate calculation
+    t_axis = [simple_term_axis_translation(t, {(1,): ['A'], (1, 2): ['A', 'B']}) for t in
+              sim_core.terms_by_order_comp_magn[3, (1, 1, 2), 0].terms]
 
+    axis_pts = {'A': np.linspace(test_range_coll[0][0], test_range_coll[0][1],
+                                 int((test_range_coll[0][1] - test_range_coll[0][0]) / w_res) + 1),
+                'B': np.linspace(test_range_coll[1][0], test_range_coll[1][1],
+                                 int((test_range_coll[1][1] - test_range_coll[1][0]) / w_res) + 1)}
+
+    rsp_result_cmp = spectrum_on_grid(evaluate_response_terms(t_axis,
+                                                              molsys_data=molsys_data,
+                                                              states_choice=st_choice,
+                                                              laser_pol=sim_core.coll_pol_bank[0],
+                                                              lineshape_param=ls_param),
+                                      axis_points=axis_pts,
+                                      box_rule=partial(amplitude_half_widths, dynrange= d_range)
+    )
+
+    assert np.allclose(wilson_sim.rsp_results[(3, (1, 1, 2), 0, 0, ((-1,), (2,), (3,)))].amplitude, rsp_result_cmp.amplitude)
+
+    # Test that max elements match
+    assert np.amax(np.abs(rsp_result_cmp.amplitude)) == wilson_sim.rsp_maxes[(3, (1, 1, 2), 0, 0, ((-1,), (2,), (3,)))]
+
+    # Test convergence w.r.t resolution: This is more of a "this should be typical behavior" test
     wilson_sim_integrate = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic',
-                                  do_integration=True, dynrange=1000,
-                                  integration_style='auto', n_dev_w_int=4.0,
-                                  lineshape_param=5.0, w_resolution=100.0)
+                                            do_integration=True, dynrange=1000,
+                                            integration_style='auto', n_dev_w_int=4.0,
+                                            lineshape_param=5.0, w_resolution=100., quiet=True)
 
-    # With integration:
-    print('spec w results', wilson_sim_integrate.int_results.intensities_freq)
+    ii_ref = np.array([wilson_sim_integrate.int_results.integrated_intensities_time[i] for i in wilson_sim_integrate.int_results.integrated_intensities_time.keys()])
 
-    print('spec time results', wilson_sim_integrate.int_results.intensities_time)
+    resolutions = [30., 20., 10.]
 
-    print('int time results', wilson_sim_integrate.int_results.integrated_intensities_time)
-    # Here take intensities_freq as given (to be tested in integrator)
-    # Test that detected results are integrated time int
-    # rsp_skip_ranges: Relatively simple
+    diff = []
+
+    for w_res in resolutions:
+
+        wilson_sim_integrate = WilsonSimulation(core=sim_core, system_data=molsys_data, states_choice='anharmonic',
+                                                do_integration=True, dynrange=1000,
+                                                integration_style='auto', n_dev_w_int=4.0,
+                                                lineshape_param=5.0, w_resolution=w_res, quiet=True)
+
+        ii_results = np.array([wilson_sim_integrate.int_results.integrated_intensities_time[i] for i in wilson_sim_integrate.int_results.integrated_intensities_time.keys()])
+
+        diff.append((np.sum(np.square(ii_results - ii_ref)))**0.5)
+
+
+        ii_ref = copy.deepcopy(ii_results)
+
+    for r in range(1, len(diff)):
+        assert diff[r] < diff[r - 1]
+
+
+def test_find_rsp_skip_ranges():
+
+    # Pseudo EvalRspResult class to build test case
+    @dataclass
+    class _RspResult:
+        amplitude: np.ndarray
+
+    # Testing skip ranges for 2D case
+
+    rsp_results = {}
+    test_rsp = np.array([    [0.0,        0.01,  0.08 + 0.08j, 0.0],
+                                    [0.0,        2.00,          0.6, 0.2j],
+                                    [0.0, 0.16 + 0.1j,         0.1j, 0.25]],
+                        dtype=complex)
+
+    # Just an EVV example key
+    example_key = (3, (1, 1, 2), 0, 0, ((-1,), (2,), (3,)))
+
+    rsp_results[example_key] = _RspResult(test_rsp)
+
+    maxval = np.amax(np.abs(rsp_results[example_key].amplitude))
+
+    # The first row and column should both be found skippable
+    skip_ranges = find_rsp_skip_ranges(rsp_results, maxval/10.)
+    assert skip_ranges[example_key][0] == {0}
+    assert skip_ranges[example_key][1] == {0}
+
+    # Here, also the third row and fourth column should be found skippable
+    skip_ranges = find_rsp_skip_ranges(rsp_results, maxval / 5.)
+    assert skip_ranges[example_key][0] == {0, 2}
+    assert skip_ranges[example_key][1] == {0, 3}
+
+    # Here, additionally the third column should be found skippable
+    skip_ranges = find_rsp_skip_ranges(rsp_results, maxval / 3.)
+    assert skip_ranges[example_key][0] == {0, 2}
+    assert skip_ranges[example_key][1] == {0, 2, 3}
