@@ -147,7 +147,7 @@ def test_make_iso_f_element():
     pass
 
 
-def test_getGeneralPolarizationAveragingExpression():
+def test_get_general_polarization_averaging_expression():
 
     # Currently testing only "VVVV" polarization: All polarization vectors linearly polarized along same direction
 
@@ -155,7 +155,7 @@ def test_getGeneralPolarizationAveragingExpression():
 
     pol_zzzz = [pol_z, pol_z, pol_z, pol_z]
 
-    lin_comb_vvvv = averaging.getGeneralPolarizationAveragingExpression(4, averaging.get_pol_laser(pol_zzzz))
+    lin_comb_vvvv = averaging.get_general_polarization_averaging_expression(4, averaging.get_pol_laser(pol_zzzz))
 
     tol = 1.0e-12
 
@@ -193,7 +193,7 @@ def test_getGeneralPolarizationAveragingExpression():
 
     pol_yyyy = [pol_y, pol_y, pol_y, pol_y]
 
-    lin_comb_vvvv = averaging.getGeneralPolarizationAveragingExpression(4, averaging.get_pol_laser(pol_yyyy))
+    lin_comb_vvvv = averaging.get_general_polarization_averaging_expression(4, averaging.get_pol_laser(pol_yyyy))
 
     # Testing the same elements
     for i in [0, 1, 2]:
@@ -237,7 +237,7 @@ def test_rank4_recipe_does_not_change_when_the_molecule_is_rotated(laser_pol):
     with a single entry does change, which shows the rotation is not trivial.
     """
     R = rotation(0.7, 1.9)
-    C = dense_recipe(averaging.getGeneralPolarizationAveragingExpression(4, laser_pol))
+    C = dense_recipe(averaging.get_general_polarization_averaging_expression(4, laser_pol))
     one_entry = dense_recipe({(0, 0, 0, 0): 1.})
 
     assert np.allclose(rotate_every_axis(R, C), C)

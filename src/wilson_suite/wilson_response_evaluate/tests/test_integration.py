@@ -3,7 +3,7 @@ import itertools
 import pytest
 
 from wilson_suite.wilson_orientational_averaging.averaging import (
-    getGeneralPolarizationAveragingExpression,
+    get_general_polarization_averaging_expression,
 )
 from wilson_suite.wilson_response_evaluate.evaluate import (
     calculate_avrg_tensor_einsum,
@@ -60,7 +60,7 @@ def test_evv_einsum_subscripts():
 @pytest.mark.parametrize('term_id', range(14))
 def test_evv_einsum_tensor_is_the_on_the_fly_average_for_every_index_set(term_id, evv_molsys):
     term = cmpl_terms[term_id]
-    pol = getGeneralPolarizationAveragingExpression(rank=4, laser_pol=LASER_POL_DISTINCT_PAIRINGS)
+    pol = get_general_polarization_averaging_expression(rank=4, laser_pol=LASER_POL_DISTINCT_PAIRINGS)
     func = make_func_to_compute_avrg(avrg_expression=term.avrg_props, polarization_linear_comb=pol)
 
     tensor = calculate_avrg_tensor_einsum(term.avrg_props, evv_molsys.mol_props, pol)

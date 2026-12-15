@@ -22,7 +22,7 @@ import pytest
 from wilson_suite.wilson_derive.abstractions import PolProp
 from wilson_suite.wilson_derive.response_terms import VibPerturbedTerm
 from wilson_suite.wilson_orientational_averaging.averaging import (
-    getGeneralPolarizationAveragingExpression,
+    get_general_polarization_averaging_expression,
 )
 from wilson_suite.wilson_response_evaluate.compat import term_to_str
 from wilson_suite.wilson_response_evaluate.evaluate import (
@@ -330,7 +330,7 @@ def test_averaging_rank_raises_without_terms():
 @pytest.mark.parametrize('term, rank, laser_pol', [(toy_pulse_term(), 2, (1.,)), (RANK_4_TERM, 4, (1., 0., 1.))],
                          ids=['rank 2', 'rank 4'])
 def test_make_polarization_linear_comb_uses_the_rank_of_the_terms(term, rank, laser_pol):
-    expected = getGeneralPolarizationAveragingExpression(rank=rank, laser_pol=laser_pol)
+    expected = get_general_polarization_averaging_expression(rank=rank, laser_pol=laser_pol)
 
     assert make_polarization_linear_comb([term], laser_pol) == expected
 
@@ -354,7 +354,7 @@ def test_make_polarization_linear_comb_gives_each_call_its_own_copy():
     first.clear()
 
     assert make_polarization_linear_comb([RANK_4_TERM], (1., 1., 1.)) == \
-        getGeneralPolarizationAveragingExpression(rank=4, laser_pol=(1., 1., 1.))
+           get_general_polarization_averaging_expression(rank=4, laser_pol=(1., 1., 1.))
 
 
 ## real data: 14 EVV terms + formaldehyde -------------------------------------

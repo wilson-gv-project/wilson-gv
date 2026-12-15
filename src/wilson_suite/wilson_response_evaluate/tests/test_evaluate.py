@@ -12,7 +12,7 @@ import pytest
 
 import wilson_suite.wilson_response_evaluate.evaluate as evaluate_mod
 from wilson_suite.wilson_orientational_averaging.averaging import (
-    getGeneralPolarizationAveragingExpression,
+    get_general_polarization_averaging_expression,
 )
 from wilson_suite.wilson_response_evaluate.evaluate import (
     AvrgTensor,
@@ -202,7 +202,7 @@ N_MODES = 4     # not 3, the number of cartesian axes: a mode index used as a ca
 _rng = np.random.default_rng(7)
 POLGRAD = _rng.normal(size=(N_MODES, 3, 3))      # polgrad[mode, i, j]
 DIPGRAD = _rng.normal(size=(N_MODES, 3))         # dipgrad[mode, i]
-ISO4 = getGeneralPolarizationAveragingExpression(rank=4, laser_pol=(1., 1., 1.))
+ISO4 = get_general_polarization_averaging_expression(rank=4, laser_pol=(1., 1., 1.))
 
 
 def evv_props(polgrad=POLGRAD, dipgrad=DIPGRAD) -> MolPropsCollection:

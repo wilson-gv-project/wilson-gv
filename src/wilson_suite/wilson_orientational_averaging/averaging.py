@@ -303,7 +303,7 @@ def get_iso_mat(n):
 
         raise ValueError('Unsupported get_iso_mat order:', n)
 
-def getGeneralPolarizationAveragingExpression(rank: int, laser_pol: np.array):
+def get_general_polarization_averaging_expression(rank: int, laser_pol: np.array):
     """
     Get the arrays of indices to be summed and a prefactor of the averaging expression
     Functioning for non-electric dipole polarization properties not investigated/supported

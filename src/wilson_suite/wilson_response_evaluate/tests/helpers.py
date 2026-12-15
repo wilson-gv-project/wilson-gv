@@ -16,7 +16,7 @@ from wilson_suite.wilson_derive.abstractions import (
     VibDiffTerm,
 )
 from wilson_suite.wilson_orientational_averaging.averaging import (
-    getGeneralPolarizationAveragingExpression,
+    get_general_polarization_averaging_expression,
 )
 from wilson_suite.wilson_response_evaluate.features import (
     ContributionRow,
@@ -135,7 +135,7 @@ CFF[0, 1, 1] = CFF[1, 0, 1] = CFF[1, 1, 0] = 2.
 TOY_POLGRAD = np.zeros((2, 3, 3))
 TOY_POLGRAD[0] = np.diag([0.1, 0.3, 0.2])
 TOY_POLGRAD[1, 1, 2] = TOY_POLGRAD[1, 2, 1] = 0.08
-TOY_RECIPE = getGeneralPolarizationAveragingExpression(rank=2, laser_pol=(1.,))
+TOY_RECIPE = get_general_polarization_averaging_expression(rank=2, laser_pol=(1.,))
 
 # A rank-4 laser_pol that gives each pairing of the four slots its own weight, so every slot mix-up changes
 # the value of the average.

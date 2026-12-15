@@ -120,7 +120,7 @@ import numpy as np
 
 from wilson_suite.wilson_orientational_averaging.averaging import (
     get_iso_f,
-    getGeneralPolarizationAveragingExpression,
+    get_general_polarization_averaging_expression,
 )
 from wilson_suite.wilson_response_evaluate.evaluate import (
     all_features_on_grid,
@@ -414,7 +414,7 @@ def make_polarization_linear_comb(terms: Sequence['VibPerturbedTerm'],
 @cache
 def _averaging_recipe(rank: int, laser_pol: tuple[float, ...]) -> PolarizationAveragingRecipe:
     """getGeneralPolarizationAveragingExpression, made once per (rank, laser_pol); make_polarization_linear_comb copies it"""
-    return getGeneralPolarizationAveragingExpression(rank=rank, laser_pol=laser_pol)
+    return get_general_polarization_averaging_expression(rank=rank, laser_pol=laser_pol)
 
 
 def evaluate_response_terms(terms: Sequence['VibPerturbedTerm'], *,
