@@ -152,6 +152,21 @@ def test_get_pol_laser():
     pol_yxyy =  [pol_y, pol_x, pol_y, pol_y]
     assert averaging.get_pol_laser(pol_yxyy) == [0.0, 0.0, 0.0]
 
+    # Spot checks of rank 5
+
+    pol_xyyzy = [pol_x, pol_y, pol_y, pol_z, pol_y]
+    assert averaging.get_pol_laser(pol_xyyzy) == [0.0, 1.0, 0.0, 1.0, 0.0, -1.0]
+
+    pol_xyzxx = [pol_x, pol_y, pol_z, pol_x, pol_x]
+    assert averaging.get_pol_laser(pol_xyzxx) == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+    pol_xyzxz = [pol_x, pol_y, pol_z, pol_x, pol_z]
+    assert averaging.get_pol_laser(pol_xyzxz) == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+    pol_xxxyy = [pol_x, pol_x, pol_x, pol_y, pol_y]
+    assert averaging.get_pol_laser(pol_xxxyy) == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+
 def test_get_iso_f():
     # Counting also as sufficient test of make_iso_f_element, meso_iso_f_element, mdk, mdl
     # since they are only used as helpers inside get_iso_f
@@ -340,6 +355,8 @@ def test_get_general_polarization_averaging_expression():
                 del lin_comb_hhvv[(i, j, j, i)]
 
     assert lin_comb_hhvv == {}
+
+# Tests until EOF were made with assistance of Claude
 
 def dense_recipe(recipe: dict) -> np.ndarray:
     """The recipe as a dense 3x3x3x3 coefficient tensor C[i, j, k, l]."""

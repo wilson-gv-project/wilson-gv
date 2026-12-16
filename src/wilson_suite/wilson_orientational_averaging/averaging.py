@@ -1,16 +1,31 @@
 import copy
 import numpy as np
 
-# FIXME: Type hints for all routines
+"""
+Routines for orientational averaging. Follows the procedure described in Andrews, Thirunamachandran: J. Chem. Phys. 67, 5026
 
-def get_pol_tensor(pol_tensor, pol):
+General notes:
+ 
+1) These routines are intended to support calculation up to rank 6 orientational averages for linearly polarized
+light, where each light vector is polarized along a single laboratory-axis Cartesian direction.
+
+2) At rank 5, a subset of linearly independent isomers was chosen in accordance with the reference's procedure. There is
+a miniscule but nonzero uncertainty by me that this somehow disregards something in the general situation.  
+"""
+
+def get_pol_tensor(pol_tensor: float | np.ndarray,
+                   pol: list[list | tuple] | tuple[list | tuple]) -> float | np.ndarray:
     """
     Create polarization tensor from individual 3D polarization vectors of incident light by forming Kronecker product
     Polarization vector elements are in general complex-valued
     Initial call should have value of pol_tensor be 1.0
 
-    pol: 3D polarization vectors
-    Tail-recursive: Return is a rank len(pol) 3 x 3 x 3 ... array
+    pol_tensor: Float or numpy ndarray (depending on recursion level)
+
+    pol: List of lists: 3D polarization vectors
+
+    Recursive: Topmost return is a rank len(pol) 3 x 3 x 3 ... array (or the original pol_tensor float if no
+     polarization considered)
     """
 
     if len(pol) == 0:
@@ -21,13 +36,15 @@ def get_pol_tensor(pol_tensor, pol):
         return get_pol_tensor(np.kron(pol_tensor, np.array(copy.deepcopy(pol[0]))), pol[1:])
 
 
-def get_iso_f(n):
+def get_iso_f(n: int):
     """
     Get an f (or also called g when applied to microscopic part) term
 
-    n: Requested tensor rank
+    n: Integer: Requested tensor rank
 
-    Returns: List of f elements (each of make_iso_f_element structure, see that routine for specification)
+    Returns: List of f elements, each of make_iso_f_element structure: Each outermost list entry corresponds to an
+    isomer, each such entry has two entries where the first is for sign +1 entries and the second is for sign -1
+    entries; each such entry is a list of tuples corresponding to tensor elements of that category
     """
 
     if n == 2:
@@ -87,10 +104,13 @@ def get_iso_f(n):
         raise ValueError('Unsupported get_iso_f order:', n)
 
 
-def get_pol_laser(pol):
+def get_pol_laser(pol: list[list | tuple] | tuple[list | tuple]):
     """
     Calculate transposed 'laser polarization term' (the term (A * f) in (A * f * M * g * P) in JCP 141, 204103)
-    pol: list of len 3 lists specifying polarization vectors
+
+    pol: list (or tuple) of len 3 lists (tuples) specifying polarization vectors
+
+    Returns: A list of coefficients of A * f, whose length is the number of isomers at the relevant rank
     """
 
     A = 1.0
@@ -129,7 +149,7 @@ def _mdk(a: int, b: int):
     ]
 
 
-def _mdl(a: int, b: int, c: int):
+def _mdl(a: int, b: int, c: int) -> list[list[dict]]:
     """
     Levi-Civita terms
 
@@ -149,113 +169,125 @@ def _mdl(a: int, b: int, c: int):
     ]
 
 
-def _meso_iso_f_element(dicts, iso_f):
+def _iso_f_element_recurse(kron: list, lc: list, iso_f: list[list]):
     """
-    Helper function: Take list of Kronecker or Levi-Civita (resp. mdk() or mdl(), see
+    Helper function: Take lists of Kronecker and Levi-Civita (resp. mdk() or mdl(), see
     return structure there) dictionaries of rank : element pairs and return a set of valid collected axis combinations
 
-    Returns a list of lists: (Partially or fully covered (depending on completeness of dicts in covering ranks)) lists of
-    valid axis combinations
+    kron: List of Kronecker symbol dictionaries
+    lc: List of Levi-Civita symbol dictionary lists
+
+    iso_f: Should in initial invoocation be [[['dummy' for i in range(n)]], []], that is, a "blank" isomer with dummies
+    on the positive sign side
+
+    Returns a 2-element list of lists: Each such list consists of valid full axis combinations represented as lists
     """
 
-    # FIXME: This appears to fill ranks according to the dictionaries
-    if len(dicts) > 0:
+    # If still Kronecker symbols to handle
+    if len(kron) > 0:
 
-        new_iso_f = []
+        # Make new iso_f, nonzero Kronecker always resolves to positive sign so keep in same boxes
+        new_iso_f = [[], []]
 
-        for i in range(len(iso_f)):
+        # Sign bins
+        for s in range(2):
 
-            this_iso_f = copy.deepcopy(iso_f[i])
-            for j in range(len(dicts[0])):
-                curr_iso_f = copy.deepcopy(this_iso_f)
-                for k in dicts[0][j].keys():
+            # Entries in this sign bin
+            for i in range(len(iso_f[s])):
 
-                    curr_iso_f[k] = dicts[0][j][k]
+                # Kronecker pair dictionaries
+                for j in kron[0]:
+                    curr_iso_f = copy.deepcopy(iso_f[s][i])
 
-                new_iso_f.append(copy.deepcopy(curr_iso_f))
+                    # Ranks of Kronecker pair dictionary keys: "Elements of these (key) ranks must have these Cartesian
+                    # axis values"
+                    for k in j.keys():
+                        curr_iso_f[k] = j[k]
 
-        iso_f = copy.deepcopy(new_iso_f)
-        result = _meso_iso_f_element(dicts[1:len(dicts)], iso_f)
-        return result
+                    new_iso_f[s].append(copy.deepcopy(curr_iso_f))
+
+        # Next rank of Kronecker (or move on to L-C, or end of recursion)
+        return _iso_f_element_recurse(kron[1:], lc, new_iso_f)
 
     else:
 
-        return iso_f
+        # If still Levi-Civita symbols to handle
+        if len(lc) > 0:
+
+            # Make new iso_f, will now assign some alternatingly depending on L-C sign
+            new_iso_f = [[], []]
+
+            # Sign bins
+            for s in range(2):
+
+                # Entries in this sign bin
+                for i in range(len(iso_f[s])):
+
+                    # Positive-sign L-C entries
+                    for j in lc[0][0]:
+                        curr_iso_f = copy.deepcopy(iso_f[s][i])
+
+                        # Ranks of Levi-Civita triplet dictionary keys: "Elements of these (key) ranks must have
+                        # these Cartesian axis values"
+                        for k in j.keys():
+                            curr_iso_f[k] = j[k]
+
+                        new_iso_f[s].append(copy.deepcopy(curr_iso_f))
+
+                    # Negative-sign L-C entries
+                    for j in lc[0][1]:
+                        curr_iso_f = copy.deepcopy(iso_f[s][i])
+
+                        # Ranks of Levi-Civita triplet dictionary keys: "Elements of these (key) ranks must have
+                        # these Cartesian axis values"
+                        for k in j.keys():
+                            curr_iso_f[k] = j[k]
+
+                        new_iso_f[(s + 1) % 2].append(copy.deepcopy(curr_iso_f))
+
+            # Next rank of L-C (or end of recursion)
+            return _iso_f_element_recurse(kron, lc[1:], new_iso_f)
+
+        # End of recursion
+        else:
+
+            return iso_f
 
 
-def _make_iso_f_element(n, kron, lc):
+def _make_iso_f_element(n: int, kron: list, lc:list) -> list[list[tuple]]:
     """
     Determine full set of valid axis values for each rank given a string of Kronecker deltas and Levi-Civita symbols
     for individual doubles/triples of ranks. This is an element of the f (g) vector
 
     n: Total order (strictly speaking redundant when all ranks are represented in the Kronecker/Levi-Civita collection)
     kron: List of Kronecker delta valid axis values for given ranks (see mdk())
-    lc: List of two lists (coefficient +1 and -1): Levi-civita valid axis values for given ranks (see mdl())
+    lc: List of two lists (coefficient +1 and -1): Levi-Civita valid axis values for given ranks (see mdl())
 
     Returns two lists of lists:
-    - The first list contains elements to be considered with a factor +1 ("forwards" permutations)
+    - The first list contains elements (each element set a tuple) to be considered with a factor +1
+    ("forwards" permutations)
     - The second list contains elements to be considered with a factor -1 ("backwards" permutations)
     - Note that the second list may be empty if no elements are to be subtracted (i.e. no Levi-Civita)
     """
 
-    # Make two lists of lists in iso_f: One for addition and another for subtraction
-    iso_f = []
+    iso_f = _iso_f_element_recurse(kron, lc, [[['dummy' for i in range(n)]], []])
 
-    # Call meso_iso_f: iso_f argument is a dummy recursion seed
-    iso_f.append(_meso_iso_f_element(kron, [['dummy' for i in range(n)]]))
-
-    # Are there only Kronecker deltas to take care of? If so, then no subtraction: Make tuples of valid axis combs. and return
-    if len(lc) == 0:
-
-        # Check if all ranks were covered
-        for i in iso_f[0]:
-             if 'dummy' in i:
-                 raise AssertionError('Not all ranks were covered by Kronecker dictated combinations')
-
-        return [[tuple(i) for i in iso_f[0]], []]
-
-
-    # If not, proceed to do Levi-Civita handling
-    iso_f.append(copy.deepcopy(iso_f[0]))
-
-    # FIXME: Test this to end of fn specifically: No big reason to suspect problems but I don't recall how this worked
-    bperm = [[0], [1]]
-    for i in range(len(bperm)):
-
-        this_lc = []
-        for j in range(len(bperm[i])):
-            this_lc.append(lc[j][bperm[i][j]])
-
-        iso_f[sum(bperm[i]) % 2] = _meso_iso_f_element(this_lc, iso_f[sum(bperm[i]) % 2])
-
-    # Check if all ranks were covered
-    for i in iso_f[0]:
-        if 'dummy' in i:
-            raise AssertionError('Not all ranks were covered by Kronecker dictated combinations')
-
-    for i in iso_f[1]:
-        if 'dummy' in i:
-            raise AssertionError('Not all ranks were covered by Kronecker dictated combinations')
-
-    # Make tuples of valid axis combs. and return
     return [[tuple(i) for i in iso_f[0]], [tuple(i) for i in iso_f[1]]]
 
 
-def get_iso_mat(n):
+def get_iso_mat(n: int):
     """
     Get the matrix M used in orientational averaging between macroscopic and microscopic vectors (here tabulated)
 
-    n: Orientational average rank parameter
+    n: Integer: Orientational average rank parameter
+
+    Returns: The matrix M
     """
 
     if n == 2:
-        #FIXME: Factor 1/3? NOW UPD
-
         return np.array([[1.0]]) / 3.0
 
     elif n == 3:
-
-        # FIXME: Factor 1/6? NOW UPD
         return np.array([[1.0]]) / 6.0
 
     elif n == 4:
@@ -301,7 +333,7 @@ def get_iso_mat(n):
 
         raise ValueError('Unsupported get_iso_mat order:', n)
 
-def get_general_polarization_averaging_expression(rank: int, laser_pol: np.array):
+def get_general_polarization_averaging_expression(rank: int, laser_pol: tuple[float] | list[float]) -> dict:
     """
     Get the arrays of indices to be summed and a prefactor of the averaging expression
     Functioning for non-electric dipole polarization properties not investigated/supported
@@ -311,8 +343,8 @@ def get_general_polarization_averaging_expression(rank: int, laser_pol: np.array
     to consider for non-dipole approximation operators and so I keep the rank argument for now, noting that it might
     be found redundant after this consideration.
 
-    laser_pol: The "laser polarization" term: A term of the form A * f from JCP 67, 5026. Concerns the "macroscopic"
-    part of the averaging and is an experiment-specific (pulse-set-up-specific) quantity.
+    laser_pol: Tuple or list of floats: The "laser polarization" term: A term of the form A * f from JCP 67, 5026.
+    Concerns the "macroscopic" part of the averaging and is an experiment-specific (pulse-set-up-specific) quantity.
 
     The purpose of this routine is to determine which elements of a "microscopic" tensor w.r.t "molecular axes" must
     be combined (and with which coefficients) to form the appropriate orientational average combination under the extant
@@ -334,10 +366,6 @@ def get_general_polarization_averaging_expression(rank: int, laser_pol: np.array
 
     iso_mat_m = get_iso_mat(rank)
     iso_vec_f = get_iso_f(rank)
-
-    #print('Laser polarization term:', laser_pol)
-    #print('M:', iso_mat_m)
-    #print('f:', iso_vec_f)
 
     # 3. Form the linear combination recipe dot(A * f, M * g)
 
@@ -367,8 +395,6 @@ def get_general_polarization_averaging_expression(rank: int, laser_pol: np.array
                 # Otherwise make new entry
                 else:
                     linear_combination[k] = -1.0 * laser_pol[i] * iso_mat_m[i, j]
-
-    #print('Linear combination result:', linear_combination)
 
     # Prune zero elements
     marked_for_deletion = []
