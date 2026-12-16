@@ -1,7 +1,7 @@
 import copy
 import numpy as np
 
-
+# FIXME: Type hints for all routines
 
 def get_pol_tensor(pol_tensor, pol):
     """
@@ -33,53 +33,53 @@ def get_iso_f(n):
     if n == 2:
 
         return [
-            make_iso_f_element(2, [mdk(0, 1)], []),
+            _make_iso_f_element(2, [_mdk(0, 1)], []),
         ]
 
 
     elif n == 3:
 
         return [
-            make_iso_f_element(3, [], [mdl(0, 1, 2)]),
+            _make_iso_f_element(3, [], [_mdl(0, 1, 2)]),
         ]
 
     elif n == 4:
 
         return [
-            make_iso_f_element(4, [mdk(0, 1), mdk(2, 3)], []),
-            make_iso_f_element(4, [mdk(0, 2), mdk(1, 3)], []),
-            make_iso_f_element(4, [mdk(0, 3), mdk(1, 2)], [])
+            _make_iso_f_element(4, [_mdk(0, 1), _mdk(2, 3)], []),
+            _make_iso_f_element(4, [_mdk(0, 2), _mdk(1, 3)], []),
+            _make_iso_f_element(4, [_mdk(0, 3), _mdk(1, 2)], [])
         ]
 
     elif n == 5:
 
         return [
-            make_iso_f_element(5, [mdk(3, 4)], [mdl(0, 1, 2)]),
-            make_iso_f_element(5, [mdk(2, 4)], [mdl(0, 1, 3)]),
-            make_iso_f_element(5, [mdk(2, 3)], [mdl(0, 1, 4)]),
-            make_iso_f_element(5, [mdk(1, 4)], [mdl(0, 2, 3)]),
-            make_iso_f_element(5, [mdk(1, 3)], [mdl(0, 2, 4)]),
-            make_iso_f_element(5, [mdk(1, 2)], [mdl(0, 3, 4)])
+            _make_iso_f_element(5, [_mdk(3, 4)], [_mdl(0, 1, 2)]),
+            _make_iso_f_element(5, [_mdk(2, 4)], [_mdl(0, 1, 3)]),
+            _make_iso_f_element(5, [_mdk(2, 3)], [_mdl(0, 1, 4)]),
+            _make_iso_f_element(5, [_mdk(1, 4)], [_mdl(0, 2, 3)]),
+            _make_iso_f_element(5, [_mdk(1, 3)], [_mdl(0, 2, 4)]),
+            _make_iso_f_element(5, [_mdk(1, 2)], [_mdl(0, 3, 4)])
         ]
 
     elif n == 6:
 
         return [
-            make_iso_f_element(6, [mdk(0, 1), mdk(2, 3), mdk(4, 5)], []),
-            make_iso_f_element(6, [mdk(0, 1), mdk(2, 4), mdk(3, 5)], []),
-            make_iso_f_element(6, [mdk(0, 1), mdk(2, 5), mdk(3, 4)], []),
-            make_iso_f_element(6, [mdk(0, 2), mdk(1, 3), mdk(4, 5)], []),
-            make_iso_f_element(6, [mdk(0, 2), mdk(1, 4), mdk(3, 5)], []),
-            make_iso_f_element(6, [mdk(0, 2), mdk(1, 5), mdk(3, 4)], []),
-            make_iso_f_element(6, [mdk(0, 3), mdk(1, 2), mdk(4, 5)], []),
-            make_iso_f_element(6, [mdk(0, 3), mdk(1, 4), mdk(2, 5)], []),
-            make_iso_f_element(6, [mdk(0, 3), mdk(1, 5), mdk(2, 4)], []),
-            make_iso_f_element(6, [mdk(0, 4), mdk(1, 2), mdk(3, 5)], []),
-            make_iso_f_element(6, [mdk(0, 4), mdk(1, 3), mdk(2, 5)], []),
-            make_iso_f_element(6, [mdk(0, 4), mdk(1, 5), mdk(2, 3)], []),
-            make_iso_f_element(6, [mdk(0, 5), mdk(1, 2), mdk(3, 4)], []),
-            make_iso_f_element(6, [mdk(0, 5), mdk(1, 3), mdk(2, 4)], []),
-            make_iso_f_element(6, [mdk(0, 5), mdk(1, 4), mdk(2, 3)], [])
+            _make_iso_f_element(6, [_mdk(0, 1), _mdk(2, 3), _mdk(4, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 1), _mdk(2, 4), _mdk(3, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 1), _mdk(2, 5), _mdk(3, 4)], []),
+            _make_iso_f_element(6, [_mdk(0, 2), _mdk(1, 3), _mdk(4, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 2), _mdk(1, 4), _mdk(3, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 2), _mdk(1, 5), _mdk(3, 4)], []),
+            _make_iso_f_element(6, [_mdk(0, 3), _mdk(1, 2), _mdk(4, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 3), _mdk(1, 4), _mdk(2, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 3), _mdk(1, 5), _mdk(2, 4)], []),
+            _make_iso_f_element(6, [_mdk(0, 4), _mdk(1, 2), _mdk(3, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 4), _mdk(1, 3), _mdk(2, 5)], []),
+            _make_iso_f_element(6, [_mdk(0, 4), _mdk(1, 5), _mdk(2, 3)], []),
+            _make_iso_f_element(6, [_mdk(0, 5), _mdk(1, 2), _mdk(3, 4)], []),
+            _make_iso_f_element(6, [_mdk(0, 5), _mdk(1, 3), _mdk(2, 4)], []),
+            _make_iso_f_element(6, [_mdk(0, 5), _mdk(1, 4), _mdk(2, 3)], [])
         ]
 
     else:
@@ -87,8 +87,6 @@ def get_iso_f(n):
         raise ValueError('Unsupported get_iso_f order:', n)
 
 
-# FIXME: Type hints for all
-# FIXME: Verify this routine thoroughly with tests
 def get_pol_laser(pol):
     """
     Calculate transposed 'laser polarization term' (the term (A * f) in (A * f * M * g * P) in JCP 141, 204103)
@@ -117,7 +115,7 @@ def get_pol_laser(pol):
     return [float(i) for i in pl]
 
 
-def mdk(a: int, b: int):
+def _mdk(a: int, b: int):
     """
     Kronecker delta over three spatial dimensions
 
@@ -131,7 +129,7 @@ def mdk(a: int, b: int):
     ]
 
 
-def mdl(a: int, b: int, c: int):
+def _mdl(a: int, b: int, c: int):
     """
     Levi-Civita terms
 
@@ -151,7 +149,7 @@ def mdl(a: int, b: int, c: int):
     ]
 
 
-def meso_iso_f_element(dicts, iso_f):
+def _meso_iso_f_element(dicts, iso_f):
     """
     Helper function: Take list of Kronecker or Levi-Civita (resp. mdk() or mdl(), see
     return structure there) dictionaries of rank : element pairs and return a set of valid collected axis combinations
@@ -177,7 +175,7 @@ def meso_iso_f_element(dicts, iso_f):
                 new_iso_f.append(copy.deepcopy(curr_iso_f))
 
         iso_f = copy.deepcopy(new_iso_f)
-        result = meso_iso_f_element(dicts[1:len(dicts)], iso_f)
+        result = _meso_iso_f_element(dicts[1:len(dicts)], iso_f)
         return result
 
     else:
@@ -185,7 +183,7 @@ def meso_iso_f_element(dicts, iso_f):
         return iso_f
 
 
-def make_iso_f_element(n, kron, lc):
+def _make_iso_f_element(n, kron, lc):
     """
     Determine full set of valid axis values for each rank given a string of Kronecker deltas and Levi-Civita symbols
     for individual doubles/triples of ranks. This is an element of the f (g) vector
@@ -204,7 +202,7 @@ def make_iso_f_element(n, kron, lc):
     iso_f = []
 
     # Call meso_iso_f: iso_f argument is a dummy recursion seed
-    iso_f.append(meso_iso_f_element(kron, [['dummy' for i in range(n)]]))
+    iso_f.append(_meso_iso_f_element(kron, [['dummy' for i in range(n)]]))
 
     # Are there only Kronecker deltas to take care of? If so, then no subtraction: Make tuples of valid axis combs. and return
     if len(lc) == 0:
@@ -228,7 +226,7 @@ def make_iso_f_element(n, kron, lc):
         for j in range(len(bperm[i])):
             this_lc.append(lc[j][bperm[i][j]])
 
-        iso_f[sum(bperm[i]) % 2] = meso_iso_f_element(this_lc, iso_f[sum(bperm[i]) % 2])
+        iso_f[sum(bperm[i]) % 2] = _meso_iso_f_element(this_lc, iso_f[sum(bperm[i]) % 2])
 
     # Check if all ranks were covered
     for i in iso_f[0]:

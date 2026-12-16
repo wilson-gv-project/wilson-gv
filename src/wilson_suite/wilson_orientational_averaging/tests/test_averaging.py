@@ -91,13 +91,27 @@ def test_get_pol_tensor():
 def test_get_pol_laser():
 
     # Unit polarization vectors
-
     pol_x = [1.0, 0.0, 0.0]
     pol_y = [0.0, 1.0, 0.0]
     pol_z = [0.0, 0.0, 1.0]
 
     # Reference data from evaluating the A * f product in JCP 141, 204103 for the respective A
     # resulting from each situation
+
+    # Rank 2: Simple Kronecker deltas
+    assert averaging.get_pol_laser([pol_x, pol_x]) == [1.0]
+    assert averaging.get_pol_laser([pol_x, pol_y]) == [0.0]
+    assert averaging.get_pol_laser([pol_y, pol_y]) == [1.0]
+    assert averaging.get_pol_laser([pol_z, pol_y]) == [0.0]
+
+    # Rank 3: Levi-Civita
+    assert averaging.get_pol_laser([pol_x, pol_y, pol_z]) == [1.0]
+    assert averaging.get_pol_laser([pol_y, pol_z, pol_x]) == [1.0]
+    assert averaging.get_pol_laser([pol_x, pol_z, pol_z]) == [0.0]
+    assert averaging.get_pol_laser([pol_y, pol_x, pol_z]) == [-1.0]
+    assert averaging.get_pol_laser([pol_x, pol_x, pol_x]) == [0.0]
+
+    # Rank 4:
 
     # "VVVV" cases: All three isotropic tensors in f "activate" once
     pol_vvvv_a = [pol_x, pol_x, pol_x, pol_x]
@@ -138,26 +152,119 @@ def test_get_pol_laser():
     pol_yxyy =  [pol_y, pol_x, pol_y, pol_y]
     assert averaging.get_pol_laser(pol_yxyy) == [0.0, 0.0, 0.0]
 
-def test_meso_iso_f_element():
+def test_get_iso_f():
+    # Counting also as sufficient test of make_iso_f_element, meso_iso_f_element, mdk, mdl
+    # since they are only used as helpers inside get_iso_f
 
-    pass
+    # Order 2
 
-def test_make_iso_f_element():
+    iso = averaging.get_iso_f(2)
 
-    pass
+    # One isomer (which is delta_(i_1 i_2))
+    assert len(iso) == 1
+    # Three entries on the plus side (the three "Kronecker-screened" components)
+    assert sorted(iso[0][0]) == sorted([(0, 0), (1, 1), (2, 2)])
+    # No entries on the minus side
+    assert iso[0][1] == []
+
+    iso = averaging.get_iso_f(3)
+
+    # Order 3
+
+    # One isomer (which is levi_civita_(i_1 i_2 i_3))
+    assert len(iso) == 1
+    # Three entries on the plus side (the three positive Levi-Civita-screened components)
+    assert sorted(iso[0][0]) == sorted([(0, 1, 2), (1, 2, 0), (2, 0, 1)])
+    # Three entries on the minus side (the three negative Levi-Civita-screened components)
+    assert sorted(iso[0][1]) == sorted([(0, 2, 1), (1, 0, 2), (2, 1, 0)])
+
+    # Order 4
+
+    iso = averaging.get_iso_f(4)
+
+    # Three isomers, which are:
+    #  - delta_(i_1 i_2) * delta_(i_3 i_4)
+    #  - delta_(i_1 i_3) * delta_(i_2 i_4)
+    #  - delta_(i_1 i_4) * delta_(i_2 i_3)
+    assert len(iso) == 3
+
+    # First isomer: Nine entries on the plus side (satisfying delta_(i_1 i_2) * delta_(i_3 i_4))
+    assert sorted(iso[0][0]) == sorted([(0, 0, 0, 0), (0, 0, 1, 1), (0, 0, 2, 2),
+                                        (1, 1, 0, 0), (1, 1, 1, 1), (1, 1, 2, 2),
+                                        (2, 2, 0, 0), (2, 2, 1, 1), (2, 2, 2, 2)])
+    # No entries on the minus side
+    assert iso[0][1] == []
+
+    # Second isomer: Nine entries on the plus side (satisfying delta_(i_1 i_3) * delta_(i_2 i_4))
+    assert sorted(iso[1][0]) == sorted([(0, 0, 0, 0), (0, 1, 0, 1), (0, 2, 0, 2),
+                                        (1, 0, 1, 0), (1, 1, 1, 1), (1, 2, 1, 2),
+                                        (2, 0, 2, 0), (2, 1, 2, 1), (2, 2, 2, 2)])
+    # No entries on the minus side
+    assert iso[1][1] == []
+
+    # Third isomer: Nine entries on the plus side (satisfying delta_(i_1 i_4) * delta_(i_2 i_3))
+    assert sorted(iso[2][0]) == sorted([(0, 0, 0, 0), (0, 1, 1, 0), (0, 2, 2, 0),
+                                        (1, 0, 0, 1), (1, 1, 1, 1), (1, 2, 2, 1),
+                                        (2, 0, 0, 2), (2, 1, 1, 2), (2, 2, 2, 2)])
+    # No entries on the minus side
+    assert iso[2][1] == []
 
 
 def test_get_general_polarization_averaging_expression():
 
-    # Currently testing only "VVVV" polarization: All polarization vectors linearly polarized along same direction
+    tol = 1.0e-12
 
+    pol_x = [1.0, 0.0, 0.0]
+    pol_y = [0.0, 1.0, 0.0]
     pol_z = [0.0, 0.0, 1.0]
 
+    pol_xx = [pol_x, pol_x]
+    lin_comb_xx = averaging.get_general_polarization_averaging_expression(2, averaging.get_pol_laser(pol_xx))
+
+    # Known to be 1/3 sum(diag(tens))
+    for i in [0, 1, 2]:
+        for j in [0, 1, 2]:
+
+            if i == j:
+                assert ((lin_comb_xx[(i, j)] - 1.0 / 3.0) ** 2) ** 0.5 < tol
+            else:
+                assert (i, j) not in lin_comb_xx
+
+    pol_xy = [pol_x, pol_y]
+    lin_comb_xy = averaging.get_general_polarization_averaging_expression(2, averaging.get_pol_laser(pol_xy))
+
+    assert lin_comb_xy == {}
+
+    pol_xyz = [pol_x, pol_y, pol_z]
+    lin_comb_xyz = averaging.get_general_polarization_averaging_expression(3, averaging.get_pol_laser(pol_xyz))
+
+    # Known to be 1/6 "levi_civita(tensor)"
+    for i in [0, 1, 2]:
+        for j in [0, 1, 2]:
+            for k in [0, 1, 2]:
+
+                if i != j and i != k and j != k:
+                    if (i, j, k) == (0, 1, 2) or (i, j, k) == (1, 2, 0) or (i, j, k) == (2, 0, 1):
+                        assert ((lin_comb_xyz[(i, j, k)] - 1.0 / 6.0) ** 2) ** 0.5 < tol
+
+                    elif (i, j, k) == (0, 2, 1) or (i, j, k) == (1, 0, 2) or (i, j, k) == (2, 1, 0):
+                        assert ((lin_comb_xyz[(i, j, k)] + 1.0 / 6.0) ** 2) ** 0.5 < tol
+
+                else:
+                    assert (i, j, k) not in lin_comb_xyz
+
+    # Next two cases should be empty: Can't satisfy Levi-Civita condition
+    pol_xyz_b = [pol_x, pol_x, pol_x]
+    lin_comb_xyz_b = averaging.get_general_polarization_averaging_expression(3, averaging.get_pol_laser(pol_xyz_b))
+    assert lin_comb_xyz_b == {}
+
+    pol_xyz_c = [pol_x, pol_y, pol_x]
+    lin_comb_xyz_c = averaging.get_general_polarization_averaging_expression(3, averaging.get_pol_laser(pol_xyz_c))
+    assert lin_comb_xyz_c == {}
+
+    # "VVVV" polarization at rank 4: All polarization vectors linearly polarized along same direction
     pol_zzzz = [pol_z, pol_z, pol_z, pol_z]
-
     lin_comb_vvvv = averaging.get_general_polarization_averaging_expression(4, averaging.get_pol_laser(pol_zzzz))
-
-    tol = 1.0e-12
 
     # Testing against pen/paper derived elements
     for i in [0, 1, 2]:
@@ -190,9 +297,7 @@ def test_get_general_polarization_averaging_expression():
     # Test if VVVV polarization along a different (but same for all pulses/detection) direction gives same average (it should)
     # Perhaps somewhat redundant since a corresponding test is made in test_get_pol_laser
     pol_y = [0.0, 1.0, 0.0]
-
     pol_yyyy = [pol_y, pol_y, pol_y, pol_y]
-
     lin_comb_vvvv = averaging.get_general_polarization_averaging_expression(4, averaging.get_pol_laser(pol_yyyy))
 
     # Testing the same elements
@@ -207,6 +312,34 @@ def test_get_general_polarization_averaging_expression():
                 assert ((lin_comb_vvvv[(i, j, i, j)] - 1.0 / 15.0) ** 2) ** 0.5 < tol
                 assert ((lin_comb_vvvv[(i, j, j, i)] - 1.0 / 15.0) ** 2) ** 0.5 < tol
 
+    # Test for HHVV polarization
+    pol_xxyy = [pol_x, pol_x, pol_y, pol_y]
+    lin_comb_hhvv = averaging.get_general_polarization_averaging_expression(4, averaging.get_pol_laser(pol_xxyy))
+    for i in [0, 1, 2]:
+        for j in [0, 1, 2]:
+
+            if (i == j):
+                assert ((lin_comb_hhvv[(i, i, i, i)] - 1.0 / 15.0) ** 2) ** 0.5 < tol
+
+            else:
+                assert ((lin_comb_hhvv[(i, i, j, j)] - 2.0 / 15.0) ** 2) ** 0.5 < tol
+                assert ((lin_comb_hhvv[(i, j, i, j)] + 1.0 / 30.0) ** 2) ** 0.5 < tol
+                assert ((lin_comb_hhvv[(i, j, j, i)] + 1.0 / 30.0) ** 2) ** 0.5 < tol
+
+
+    # Pop elements and assert empty afterward
+    for i in [0, 1, 2]:
+        for j in [0, 1, 2]:
+
+            if (i == j):
+                del lin_comb_hhvv[(i, i, i, i)]
+
+            else:
+                del lin_comb_hhvv[(i, i, j, j)]
+                del lin_comb_hhvv[(i, j, i, j)]
+                del lin_comb_hhvv[(i, j, j, i)]
+
+    assert lin_comb_hhvv == {}
 
 def dense_recipe(recipe: dict) -> np.ndarray:
     """The recipe as a dense 3x3x3x3 coefficient tensor C[i, j, k, l]."""
