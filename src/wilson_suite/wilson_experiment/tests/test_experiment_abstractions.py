@@ -10,6 +10,9 @@ from wilson_suite.wilson_experiment.experiment_abstractions import (SpecDetector
                                                                     pulse_time_ordering_valid,
                                                                     magnitude_conditions_for_ind_var_tuple,
                                                                     ElectricField, VibExperiment, FieldAnalysis)
+import numpy as np
+from wilson_suite.wilson_utils.unit_convertor import per_cm_x_fs
+from math import isclose
 
 def test_spec_detector():
 
@@ -143,7 +146,7 @@ def test_em_pulse():
     # - No overall phase shift (here replicating default)
     # - (Integer) identifier label: 1
     pulse_a = EmPulse(env='gaussian', tc = 100.0, cf = 1000.0, dev=20.0, maxstr=1.0e-5,
-                      wv=(0.0, 1.0, 0.0), pol=(0.0, 0.0, 1.0), overall_phase = 1.0 + 0.0j, id=1)
+                      wv=(0.0, 1.0, 0.0), pol=(0.0, 0.0, 1.0), overall_phase = 1.0, id=1)
 
     assert pulse_a.env == 'gaussian'
     assert pulse_a.tc == 100.0
@@ -177,7 +180,7 @@ def test_em_pulse():
 
     # Compound pulse
     pulse_comp = EmPulse(env='gaussian', tc = 200.0, cf = 1000.0, dev=20.0, maxstr=1.0e-5,
-                      wv=(0.0, 1.0, 0.0), pol_comp=((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), overall_phase = 1.0 + 0.0j, id_comp=(1, 3))
+                      wv=(0.0, 1.0, 0.0), pol_comp=((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), overall_phase = 1.0, id_comp=(1, 3))
 
     assert pulse_comp.env == 'gaussian'
     assert pulse_comp.tc == 200.0
@@ -194,7 +197,7 @@ def test_em_pulse():
 
     # Nonorthogonal wv/polarization within tolerance
     pulse_a = EmPulse(env='gaussian', tc = 100.0, cf = 1000.0, dev=20.0, maxstr=1.0e-5,
-                      wv=(0.0, 1.0, 0.02), pol=(0.0, 0.0, 1.0), overall_phase = 1.0 + 0.0j, id=1,
+                      wv=(0.0, 1.0, 0.02), pol=(0.0, 0.0, 1.0), overall_phase = 1.0, id=1,
                       tol_wv_pol_nonort=5.0)
 
     assert pulse_a.wv == (0.0, 1.0, 0.02)
@@ -231,18 +234,58 @@ def test_em_pulse():
         pulse_bogus = EmPulse(env='gaussian', tc=120.0, cf=0.001, dev=2.0,
                               wv =(1.0, 0.0, 0.0), pol=(1.0, 0.0, 0.0), id=1)
 
-    # TODO: Test evalFreqSpace for scalar and array
+    # Testing evalFreqSpace
+    pulse_a = EmPulse(env='gaussian', tc=100.0, cf=1000.0, dev=20.0, maxstr=1.0e-5,
+                      wv=(0.0, 1.0, 0.0), pol=(0.0, 0.0, 1.0), overall_phase=1.0, id=1)
+
+    # Gaussian fns should have abs val at these fractions resp. 1 and 2 SDs from centerpoint
+    sd1_rel = 0.606531
+    sd2_rel = 0.135335
+    dev_inv =  per_cm_x_fs / pulse_a.dev
+
+    pval_center = pulse_a.evalFreqSpace(1000.0)
+    pval_p1sd = pulse_a.evalFreqSpace(1000.0 + dev_inv)
+    pval_m1sd = pulse_a.evalFreqSpace(1000.0 - dev_inv)
+    pval_m2sd = pulse_a.evalFreqSpace(1000.0 - 2 * dev_inv)
+
+    assert abs(np.abs(pval_p1sd) / np.abs(pval_center) - sd1_rel) < 1e-5
+    assert abs(np.abs(pval_m1sd) / np.abs(pval_center) - sd1_rel) < 1e-5
+    assert abs(np.abs(pval_m2sd) / np.abs(pval_center) - sd2_rel) < 1e-5
+
+    # Phase check: Go back from abs to explicit phases and compare
+    pv_cmp = np.abs(pval_center) * np.exp(1.0j * pulse_a.overall_phase) * np.exp(1.0j * pulse_a.tc * 1000.0 / per_cm_x_fs )
+
+    assert isclose(pval_center.real, pv_cmp.real, rel_tol=1e-7)
+    assert isclose(pval_center.imag, pv_cmp.imag, rel_tol=1e-7)
+
+    # Array evaluation
+    w_arr = np.array([1000 - 2 * dev_inv,
+                      1000 - 1 * dev_inv,
+                      1000,
+                      1000 + 1 * dev_inv,
+                      1000 + 2 * dev_inv])
+
+    pvals = pulse_a.evalFreqSpace(w_arr)
+
+    pvals_abs_rel = np.abs(pvals)/np.abs(pval_center)
+    assert np.allclose(pvals_abs_rel, np.array([sd2_rel, sd1_rel, 1., sd1_rel, sd2_rel]))
+
+    pvp1_cmp = np.abs(pval_p1sd) * np.exp(1.0j * pulse_a.overall_phase) * np.exp(1.0j * pulse_a.tc * (1000.0 + dev_inv) / per_cm_x_fs )
+    assert isclose(pvp1_cmp.real, pvals[3].real, rel_tol=1e-7)
+    assert isclose(pvp1_cmp.imag, pvals[3].imag, rel_tol=1e-7)
+
+
 
 def test_make_gaussian_pulse():
 
     # Same kind of pulse as first example in test_em_pulse
-    pulse_a = make_gaussian_pulse(100.0, 0.005, 2.0, maxstr=1.0e-5,
-                      wv=(0.0, 1.0, 0.0), pol=(0.0, 0.0, 1.0), overall_phase = 1.0 + 0.0j, id=1)
+    pulse_a = make_gaussian_pulse(100.0, 500.0, 20.0, maxstr=1.0e-5,
+                      wv=(0.0, 1.0, 0.0), pol=(0.0, 0.0, 1.0), overall_phase = 1.0, id=1)
 
     assert pulse_a.env == 'gaussian'
     assert pulse_a.tc == 100.0
-    assert pulse_a.cf == 0.005
-    assert pulse_a.dev == 2.0
+    assert pulse_a.cf == 500.0
+    assert pulse_a.dev == 20.0
     assert pulse_a.maxstr == 1.0e-5
     assert pulse_a.wv == (0.0, 1.0, 0.0)
     assert pulse_a.pol == (0.0, 0.0, 1.0)
@@ -272,10 +315,10 @@ def test_make_cw_gaussian_pulse():
 
     # A CW-tending IR range pulse. Only the (IR-range) carrier frequency argument needs to be specified.
     from math import inf as infinity
-    pulse_c = make_cw_gaussian_pulse(cf=0.003, id=1)
+    pulse_c = make_cw_gaussian_pulse(cf=1000.0, id=1)
     assert pulse_c.env == 'gaussian'
     assert pulse_c.tc is None # Default value
-    assert pulse_c.cf == 0.003
+    assert pulse_c.cf == 1000.0
     assert pulse_c.id == 1
     assert pulse_c.dev == infinity
 
@@ -305,7 +348,11 @@ def test_make_compound_gaussian_pulse():
     assert abs(pulse_comp.maxstr - 1.3847e-10) < 1e-14
     assert pulse_comp.wv == (0.0, 2.0, 0.0)
     assert pulse_comp.pol is None
-    assert pulse_comp.overall_phase == 1.5 + 0.0j
+
+    t1_tc = pulse_a.tc - pulse_comp.tc
+    t2_tc = pulse_b.tc - pulse_comp.tc
+    assert abs(pulse_comp.overall_phase - (1.5 + (1000. * t1_tc + 2000. * t2_tc) / per_cm_x_fs)) < 1e-6
+
     assert pulse_comp.id is None
     # Compound polarization and IDs in corresponding ordering
     assert pulse_comp.pol_comp == ( (1.0, 0.0, 0.0),  (0.0, 0.0, 1.0))
@@ -329,7 +376,11 @@ def test_compound_pulses_in_list():
     assert abs(pulse_comp.maxstr - 1.3847e-10) < 1e-14
     assert pulse_comp.wv == (0.0, 2.0, 0.0)
     assert pulse_comp.pol is None
-    assert pulse_comp.overall_phase == 1.5 + 0.0j
+
+    t1_tc = pulse_a.tc - pulse_comp.tc
+    t2_tc = pulse_b.tc - pulse_comp.tc
+    assert abs(pulse_comp.overall_phase - (1.5 + (1000. * t1_tc + 2000. * t2_tc) / per_cm_x_fs)) < 1e-6
+
     assert pulse_comp.id is None
     assert pulse_comp.pol_comp == ( (1.0, 0.0, 0.0),  (0.0, 0.0, 1.0))
     assert pulse_comp.id_comp == (3, 2)
