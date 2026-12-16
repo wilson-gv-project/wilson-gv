@@ -275,7 +275,6 @@ def test_em_pulse():
     assert isclose(pvp1_cmp.imag, pvals[3].imag, rel_tol=1e-7)
 
 
-
 def test_make_gaussian_pulse():
 
     # Same kind of pulse as first example in test_em_pulse

@@ -6,11 +6,11 @@ from ..wilson_utils.unit_convertor import per_cm_x_fs
 from math import floor, ceil, inf
 import numpy as np
 import time
-import scipy.integrate as scint
 
-def sumfreq_integrate(comp_pattern, sumfreq_points,
-              rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid,
-              parallel = False):
+def sumfreq_integrate(comp_pattern: tuple, sumfreq_points: list,
+              rsp_points: list[list], pulse_ranges_points: list[list], rsp_on_grid: np.ndarray,
+              rsp_skip_ranges: dict[int, set], pulses_on_grid: list[np.ndarray],
+              parallel: bool = False) -> np.ndarray:
     """
     Integrate a grid-represented collection of pulses and response function over frequency arguments to yield
     a grid-represented sum-frequency array of results. Integration takes place according to the "sum-freq" strategy,
@@ -21,16 +21,16 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
     according to the integration granularity. The specific frequency-space values of these grid points are not
     needed here and not passed.
 
-    comp_pattern: Compounding pattern for the current integration request.
+    comp_pattern: Tuple: Compounding pattern for the current integration request.
 
-    sumfreq_points: Start/end grid positions for the sum-frequency array to be returned
+    sumfreq_points: Len 2 list/tuple: Start/end grid positions for the sum-frequency array to be returned
 
-    rsp_points: For each rank of the given response function, start/end grid positions with respect to the
-    interaction variables w_i.
+    rsp_points: List of len 2 lists: For each rank of the given response function, start/end grid positions with
+    respect to the interaction variables w_i.
 
-    pulse_ranges_points: For each interaction index, start/end grid positions
+    pulse_ranges_points: List of len 2 lists: For each interaction index, start/end grid positions
 
-    rsp_on_grid: The response function as an M-dim array over the interaction indices w.r.t. which it depends
+    rsp_on_grid: numpy ndarray: The response function as an M-dim array over the interaction indices w.r.t. which it depends
     (either N (if the emission is not compounded with the last interaction), or N - 1 (if there is
     such compounding)), evaluated on the rsp_points-specified grid points.
 
@@ -38,41 +38,42 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
     which rank over which integration contributions can be disregarded because previous analysis deemed them
     neglectable.
 
-    pulses_on_grid: (Compound) pulses in order of interaction index evaluated on the pulse_ranges_points-specified
-    grid points.
+    pulses_on_grid: List of arrays: (Compound) pulses in order of interaction index evaluated on the
+    pulse_ranges_points-specified grid points.
 
-    parallel: Default False: Parallel (True) or sequential (False) evaluation.
+    parallel: Boolean: Default False: Parallel (True) or sequential (False) evaluation.
 
-    Returns: integration_result: The integrated result evaluated on the sumfreq_points-specified grid.
+    Returns: integration_result: numpy array: The integrated result evaluated on the sumfreq_points-specified grid.
     """
 
-    def integrate_recurse(r, acc_pts, rsp_pts, curr_rank, max_rank, emission_compounding,
-                          rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges,
-                          pulses_on_grid, curr_prod):
+    def integrate_recurse(r: int, acc_pts: list[int], rsp_pts: list[int], curr_rank: int, max_rank: int,
+                          emission_compounding: bool, rsp_points: list[list], pulse_ranges_points: list[list],
+                          rsp_on_grid: np.ndarray, rsp_skip_ranges: dict[int, set], pulses_on_grid: list[np.ndarray],
+                          curr_prod: float | complex) -> float | complex:
         """
         Integration recursion
 
-        r: "Remainder" grid point index to be consider. A full run through the integration must "consume" all
+        r: Integer: "Remainder" grid point index to be considered. A full run through the integration must "consume" all
         of the original r (in original invocation a sumfreq index).
 
-        acc_pts: Accumulated list of pulses-on-grid indices. Empty list in original invocation.
+        acc_pts: List of integers: Accumulated list of pulses-on-grid indices. Empty list in original invocation.
 
-        rsp_pts: Accumulated list of response-function-on-grid indices (may differ from acc_pts since the respone
-        function may have been evaluated on a broader grid than the grid of the pulses at this specific scan point).
-        Empty list in original invocation.
+        rsp_pts: List of integers: Accumulated list of response-function-on-grid indices (may differ from acc_pts
+        since the respone function may have been evaluated on a broader grid than the grid of the pulses at this
+        specific scan point). Empty list in original invocation.
         TODO: This parameter can likely be done away with by making the proper array cut before recursion.
 
-        curr_rank: Recursion depth counter and the current rank/interaction index being considered.
+        curr_rank: Integer: Recursion depth counter and the current rank/interaction index being considered.
 
-        max_rank: Maximum rank/interaction index to be considered.
+        max_rank: Integer: Maximum rank/interaction index to be considered.
 
         emission_compounding: Boolean: True if the emission is compounded with the last interaction, False otherwise
 
         rsp_points, pulse_ranges_points, rsp_on_grid, rsp_skip_ranges, pulses_on_grid: As specified
         in the parent routine.
 
-        curr_prod: "Current product": Partial pulse-on-grid product result determined at earlier levels of
-        recursion.
+        curr_prod: Float or complex: "Current product": Partial pulse-on-grid product result determined at earlier
+        levels of recursion.
 
         Returns: res: A scalar which at the conclusion of the recursion corresponds to one element of
         integration_result in the parent routine.
@@ -174,13 +175,16 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
     # Parallel execution
     else:
 
-        def integrate_part(pts, offset,
-                           emission_compounding, rsp_points, pulse_ranges_points,
-                           rsp_on_grid, rsp_skip_ranges, pulses_on_grid, mp_queue):
+        import multiprocessing as mp
+
+        def integrate_part(pts: list[int], offset: int,
+                           emission_compounding: bool,rsp_points: list[list], pulse_ranges_points: list[list],
+                           rsp_on_grid: np.ndarray, rsp_skip_ranges: dict[int, set], pulses_on_grid: list[np.ndarray],
+                           mp_queue: mp.Queue):
             """
             Batch workpiece routine
 
-            pts: Sum-freq elements to consider in batch (counting with respect to first sum-frequency element)
+            pts: List of integers: Sum-freq elements to consider in batch (counting with respect to first sum-frequency element)
 
             offset: First sum-frequency element position
 
@@ -212,8 +216,6 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
             mp_queue.put((pts, integration_result))
 
             return
-
-        import multiprocessing as mp
 
         # Batching setup
         prev_start = 0
@@ -278,14 +280,14 @@ def sumfreq_integrate(comp_pattern, sumfreq_points,
         return integration_result
 
 
-def pad_for_ft(w_data, grid_range):
+def pad_for_ft(w_data: np.ndarray, grid_range: list[int]) -> np.ndarray:
     """
     Pad results obtained at a specific set of grid points with zeros to make an FFT-amenable grid: The typical
     sum-frequency results will be evaluated with respect to some interval [A, B] on the assumed grid, but for FT,
     the data must be on the form [-A, A] (abs(A) > abs(B)) or [-B, B] (converse).
 
-    w_data: The data to be padded.
-    grid_range: [min, max] grid points over which w_data is given.
+    w_data: Array: The data to be padded.
+    grid_range: List of integers: [min, max] grid points over which w_data is given.
 
     Returns: padded_array: The padded array.
     """
@@ -315,7 +317,6 @@ class SpectralIntegration:
 
     rsp_results: Dictionary {ocmpi index: EvalRspResult}: Response function results for each ocmpi index.
 
-    # Note: May change during optimization
     rsp_skip_ranges: Dictionary {ocmpi index: {rank: set(skip_points)}}: Overview of elements of each rank of
     response function considered skippable during integration.
 
@@ -324,26 +325,29 @@ class SpectralIntegration:
     style: String: Integration style, one of 'sumfreq': The integration strategy will be ssum-frequency integration,
     'direct': Strategy will be direct integration, 'auto': Strategy will be decided here
 
+    do_parallel: Boolean: Do parallel (True) or sequential (False) execution?
+
+    quite: Boolean: Allow progress printing (True) or not (False)?
+
     suppl_t_grid: Sequence | None: Not yet meaningfully used: Intended as supplementary grid of requested time-domain
     points for use with "direct" integration.
 
     """
 
+    # FIXME: Consider organizing pulse banks and their integration ranges together since they conceptually
+    # belong together
+
     detector: SpecDetector
 
-    int_ranges_coll: dict
-    # FIXME: Review these declarations: There is likely a better way to organize this (for instance, the pulse banks
-    #  and their integration ranges conceptually belong together)
-
-    int_ranges_scan: Sequence
-    pulse_banks_scan: Sequence
+    int_ranges_coll: dict[tuple, list]
+    int_ranges_scan: dict[tuple, dict[tuple, list]]
+    pulse_banks_scan: dict
     rsp_results: dict
-    rsp_skip_ranges: dict
+    rsp_skip_ranges: dict[tuple, dict[int, set]]
     resolution: int | float
     style: str
 
     do_parallel: bool = False
-
     quiet: bool = False
 
     # FIXME: Provisional design choice: If data is to be yielded in the time domain
@@ -351,7 +355,7 @@ class SpectralIntegration:
     # This is an incomplete solution because a) the detector may specify a desired range
     # (but currently not a resolution) for this, b) a reasonable range (but not necessarily
     # a resolution) may be determined by inspecting the experiment time scale
-    # TODO: Work out a consistent regime for handling this in a good way
+    # TODO: Work out a consistent regime for handling this in a good way when implementing "direct" integration
     suppl_t_grid: Sequence | None = None
 
     def __post_init__(self):
@@ -427,10 +431,25 @@ class SpectralIntegration:
 
     def __integrate_all_tasks(self):
         """
-        Carry out all integration tasks and produce the result
+        Carry out all integration tasks and produce the associated results
 
-        Returns: Integration results: Frequency-domain amplitudes and intensities, time-domain amplitudes and
-        intensities, integrated time-domain intensities
+        Returns:
+
+        sumfreq_plot_points: Array of sum-frequency points over which the returned frequency-domain data is calculated
+
+        amplitude_results_freq: Dictionary {scan point tuple: results array}: Frequency-domain amplitudes
+
+        intensity_results_freq: Dictionary {scan point tuple: results array}: Frequency-domain intensities
+        NOTE: intensity_results_freq are scaled by the per_cm_x_fs conversion factor to correspond in measure
+        to the time-domain results
+
+        t_plot_points: Array of time-domain points over which the returned time-domain data is calculated
+
+        amplitude_results_time: Dictionary {scan point tuple: results array}: Time-domain amplitudes
+
+        intensity_results_time: Dictionary {scan point tuple: results array}: Time-domain intensities
+
+        int_results_time_integrated: Dictionary {scan point tuple: results scalar}: Integrated intensites
         """
 
         if not self.int_strategy == 'sum_freq':
@@ -438,7 +457,8 @@ class SpectralIntegration:
 
         if self.int_strategy == 'sum_freq':
 
-            # TODO: Clear up confusing use of "range", "points"
+            # TODO, can consider later: Consider other workding of "range", "points": Maybe "reach"
+
             # Go through collective pulse ranges and determine the achievable sum-frequency
             # range over the experiment
 
@@ -473,12 +493,12 @@ class SpectralIntegration:
 
                     # FIXME: Consider registering this as attribute and splitting off above functionality into own routine
                     #  However, may need to rethink how to align this with "direct" integration, which would not use this.
+                    #  Consider later when implementing direct integration
                     sumfreq_range = detector_range
 
             # Otherwise, have the detection range be the achievable range
             else:
                     sumfreq_range = achievable_sumfreq_range
-
 
             # Sumfreq starts/ends at grid points
             sumfreq_points = [round(sumfreq_range[0]/self.resolution), round(sumfreq_range[1]/self.resolution)]
@@ -561,6 +581,10 @@ class SpectralIntegration:
                     amplitude_results_freq_ocmpi[scan_elem][ocmpi] *= dw_measure ** (len(pulses_on_grid) - 1)
 
                     amplitude_results_freq[scan_elem] += amplitude_results_freq_ocmpi[scan_elem][ocmpi]
+
+                if not self.quiet:
+                    print('Done, elapsed:', time.time() - ctime, 's')
+
 
             intensity_results_freq = {}
             amplitude_results_time = {}
