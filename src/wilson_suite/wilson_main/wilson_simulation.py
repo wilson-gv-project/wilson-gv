@@ -11,7 +11,7 @@ from math import floor, ceil, inf
 import numpy as np
 import copy
 
-def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
+def find_rsp_skip_ranges(rsp_results: dict, thres: float | int) -> dict[tuple, dict[int, set]]:
     """
     By a threshold parameter deriving from integration_skip_rsp_dynrange, determine elements of each
     rank of each response function falling beneath (and thuse considered skippable during integration)
@@ -35,27 +35,33 @@ def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
     # NOTE: For now hardcoded 1D, 2D, 3D cases, can extend if ever needed
     for ocmpi in rsp_results:
 
+        # Comparing with abs vals
         rsp_abs = np.abs(rsp_results[ocmpi].amplitude)
 
         skip_ranges[ocmpi] = {}
 
+        # Rank 1 response fn
         if len(rsp_abs.shape) == 1:
 
             skip_ranges[ocmpi][0] = set()
 
+            # Skip unless value is > threshold
             for i in range(rsp_abs.shape[0]):
                 if rsp_abs[i] > thres:
                     continue
                 skip_ranges[ocmpi][0].add(i)
 
+        # Rank 2
         elif len(rsp_abs.shape) == 2:
 
+            # Rows
             skip_ranges[ocmpi][0] = set()
 
             for i in range(rsp_abs.shape[0]):
 
                 skip_candidate = True
 
+                # Skip unless any element of row is > thres
                 for j in range(rsp_abs.shape[1]):
                     if rsp_abs[i, j] > thres:
                         skip_candidate = False
@@ -66,10 +72,12 @@ def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
 
             skip_ranges[ocmpi][1] = set()
 
+            # Column
             for i in range(rsp_abs.shape[1]):
 
                 skip_candidate = True
 
+                # Skip unless any element of column is > thres
                 for j in range(rsp_abs.shape[0]):
                     if rsp_abs[j, i] > thres:
                         skip_candidate = False
@@ -78,14 +86,17 @@ def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
                 if skip_candidate:
                     skip_ranges[ocmpi][1].add(i)
 
+        # Rank 3
         elif len(rsp_abs.shape) == 3:
 
             skip_ranges[ocmpi][0] = set()
 
+            # "Rank 1 line"
             for i in range(rsp_abs.shape[0]):
 
                 skip_candidate = True
 
+                # Skip unless any element of plane is > thres
                 for j in range(rsp_abs.shape[1]):
                     for k in range(rsp_abs.shape[2]):
                         if rsp_abs[i, j, k] > thres:
@@ -100,10 +111,12 @@ def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
 
             skip_ranges[ocmpi][1] = set()
 
+            # "Rank 2 line"
             for i in range(rsp_abs.shape[1]):
 
                 skip_candidate = True
 
+                # Skip unless any element of plane is > thres
                 for j in range(rsp_abs.shape[0]):
                     for k in range(rsp_abs.shape[2]):
                         if rsp_abs[j, i, k] > thres:
@@ -118,10 +131,12 @@ def find_rsp_skip_ranges(rsp_results: dict, thres: float | int):
 
             skip_ranges[ocmpi][2] = set()
 
+            # "Rank 3 line"
             for i in range(rsp_abs.shape[2]):
 
                 skip_candidate = True
 
+                # Skip unless any element of plane is > thres
                 for j in range(rsp_abs.shape[0]):
                     for k in range(rsp_abs.shape[1]):
                         if rsp_abs[j, k, i] > thres:
@@ -157,6 +172,8 @@ class WilsonSimulation:
 
     do_integration: Boolean: Do integration over pulse strengths (True) or not (calculating only response function(s))?
 
+    do_parallel_integration: Boolean: If do_integration, integrate by parallel (True) or sequential (False) computation?
+
     w_resolution: Integer: A choice describing the resolution (units: cm^-1) to be used for a time/freq series
     (including for response functions). The range would follow from the detector's detector_interval attribute, or if
     that is not specified (or integrated detection) there would need to be an auto choice made (and registered) here.
@@ -173,22 +190,16 @@ class WilsonSimulation:
     n_dev_w_int: Float or integer: Positive/negative cutoff (around maximum) for frequency window of (compound) pulses:
     Integration ranges will be limited by the windows dictated by this parameter.
 
+    integration_skip_rsp_dynrange: float or integer: Dynamic range under which rsp elements/rows are considered
+    skippable for integration purposes
+
+    quiet: Boolean: Permit (False) or don't permit (True) progress printing
+
     Creates these derived attributes:
 
-    int_ranges_coll: Dictionary: Keys are "ocmpi" tuples of (order, compounding pattern, magnitude condition,
-    macroscopic polarization and interaction sequence), values are frequency ranges for each variable
-    that cover all integrations over all scan points
+    int_ranges_coll, int_ranges_scan, pulse_banks_scan: See __get_integration_ranges_and_pulse_banks return description
 
-    int_ranges_scan: Nested dictionary over scan points and ocmpi indices: As int_ranges_coll but individualized
-    over ocmpi cases
-
-    pulse_banks_scan: Dictionary over scan points: Bank of pulses for each scan point
-
-    rsp_results: Indexed by ocmpi: Response functions evaluated at relevant (pulse support) ranges with
-    integration_resolution granularity
-
-    TODO: Could be yielded as EvalRspResult attribute?
-    rsp_maxes: max(abs) for each rsp result
+    rsp_results, rsp_maxes: See __get_response_function_elements return description
 
     rsp_skip_ranges: {ocmpi: {rank: set(skip elements)}} dictionary of elements of each rank of each response function
     deemed small enough to skip during integration
@@ -231,9 +242,8 @@ class WilsonSimulation:
         self.rsp_results, self.rsp_maxes = self.__get_response_function_elements()
 
         # TODO: The "skip ranges" data is mainly relevant for integration but is not very demanding to calculate:
-        #  Consider putting this inside the do_integration clause
-        # Evaluate response result and characterize/categorize zero intervals
-
+        #  Could be put inside do_integration clause if appropriate, but no harm in keeping here for now
+        # Characterize/categorize integration-skippable parts of response results
         self.rsp_skip_ranges = find_rsp_skip_ranges(self.rsp_results,
                                                     np.amax(
                                                         np.array([self.rsp_maxes[i] for i in self.rsp_maxes])) /
@@ -255,7 +265,16 @@ class WilsonSimulation:
 
         # TODO: Consider possibly reorganizing these results but decent as is
 
-        returns: int_ranges_coll, int_ranges_scan, pulse_banks_scan
+        Returns:
+
+        int_ranges_coll: Dictionary: Keys are "ocmpi" tuples of (order, compounding pattern, magnitude condition,
+        macroscopic polarization and interaction sequence), values are frequency ranges for each variable
+        that cover all integrations over all scan points
+
+        int_ranges_scan: Nested dictionary over scan points and ocmpi indices: As int_ranges_coll but individualized
+        over ocmpi cases
+
+        pulse_banks_scan: Dictionary over scan points: Bank of pulses for each scan point
         """
 
         from wilson_suite.wilson_utils.unit_convertor import per_cm_x_fs
@@ -371,7 +390,8 @@ class WilsonSimulation:
 
         Returns:
 
-        rsp_results: Response results indexed by ocmpi element
+        rsp_results: {ocmpi: EvalRspResult} Response functions for each ocmpi index, evaluated at relevant
+        (pulse support) ranges with self.w_resolution granularity
 
         rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
@@ -442,7 +462,7 @@ class WilsonSimulation:
         returns: int_results: SpectralIntegration instance with the integration results
         """
 
-        int_results = SpectralIntegration(self.core.experiment.detector,
+        return SpectralIntegration(self.core.experiment.detector,
                                           self.int_ranges_coll,
                                           self.int_ranges_scan,
                                           self.pulse_banks_scan,
@@ -452,5 +472,3 @@ class WilsonSimulation:
                                           self.integration_style,
                                           do_parallel = self.do_parallel_integration,
                                           quiet = self.quiet)
-
-        return int_results

@@ -332,6 +332,7 @@ class SpectralIntegration:
     suppl_t_grid: Sequence | None: Not yet meaningfully used: Intended as supplementary grid of requested time-domain
     points for use with "direct" integration.
 
+    Attributes created during post-init: See return specification of __get_int_strategy, and __integrate_all_tasks
     """
 
     # FIXME: Consider organizing pulse banks and their integration ranges together since they conceptually
@@ -457,8 +458,7 @@ class SpectralIntegration:
 
         if self.int_strategy == 'sum_freq':
 
-            # TODO, can consider later: Consider other workding of "range", "points": Maybe "reach"
-
+            # TODO, can consider later: Consider other wording of "range", "points": Maybe "reach"
             # Go through collective pulse ranges and determine the achievable sum-frequency
             # range over the experiment
 
