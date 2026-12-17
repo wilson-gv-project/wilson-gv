@@ -467,6 +467,10 @@ class SpectralIntegration:
 
             for ocmpi in self.int_ranges_coll:
 
+                # Do not consider if there are no response terms for this ocm index
+                if not ocmpi in self.rsp_results:
+                    continue
+
                 curr_sumfreq = [sum([i[0] for i in self.int_ranges_coll[ocmpi]]),
                                 sum([i[1] for i in self.int_ranges_coll[ocmpi]])
                                 ]
@@ -537,6 +541,10 @@ class SpectralIntegration:
 
                 # For each ocmpi index at this scan point
                 for ocmpi in self.int_ranges_scan[scan_elem]:
+
+                    # Skip evaluation if there are no response terms for this ocm index
+                    if not ocmpi in self.rsp_results:
+                        continue
 
                     # Express all ranges (sumfreq, rsp fn, (compound) pulses) as increments of grid and
                     # calculate pulses on a range that snaps to the grid

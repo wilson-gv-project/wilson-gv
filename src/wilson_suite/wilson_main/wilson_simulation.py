@@ -403,6 +403,10 @@ class WilsonSimulation:
         # For each ocmpi index:
         for ocmpi in self.int_ranges_coll:
 
+            # Skip evaluation if there are no response terms for this ocm index
+            if len(self.core.terms_by_order_comp_magn[(ocmpi[0], ocmpi[1], ocmpi[2])].terms) == 0:
+                continue
+
             terms_axis_vars = []
 
             axis_translation = {}

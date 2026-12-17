@@ -1,7 +1,7 @@
 from wilson_suite.wilson_experiment.experiment_abstractions import (make_gaussian_pulse, ElectricField, SpecDetector,
                                                                     ScanObject, SpecScan, VibExperiment)
 
-# Canned experiment: An EVV experiment with two scans, one for each IR carrier frequency
+# An EVV experiment with two scans, one for each IR carrier frequency
 # It visits more than one magnitude regime
 def evv_2scan():
 
@@ -40,7 +40,7 @@ def evv_2scan():
                             tol_n_dev_w=2.0,
                             thres_waiting_time=600.0)
 
-# Canned experiment: An EVV experiment with two scans, one for each IR carrier frequency
+# An EVV experiment with two scans, one for each IR carrier frequency
 # It visits only one magnitude regime
 def evv_2scan_one_magn():
 
