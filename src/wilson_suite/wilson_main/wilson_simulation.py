@@ -239,7 +239,7 @@ class WilsonSimulation:
         self.int_ranges_coll, self.int_ranges_scan, self.pulse_banks_scan = self.__get_integration_ranges_and_pulse_banks()
 
         # Call evaluator and get/organize return class instances
-        self.rsp_results, self.rsp_maxes = self.__get_response_function_elements()
+        self.term_eval_results, self.rsp_results, self.rsp_maxes = self.__get_response_function_elements()
 
         # TODO: The "skip ranges" data is mainly relevant for integration but is not very demanding to calculate:
         #  Could be put inside do_integration clause if appropriate, but no harm in keeping here for now
@@ -396,6 +396,7 @@ class WilsonSimulation:
         rsp_maxes: {ocmpi: max(abs(rsp_results[ocmpi]))} (max abs amplitudes for each ocmpi rsp function)
         """
 
+        term_eval_results = {}
         rsp_results = {}
 
         rsp_maxes = {}
@@ -453,10 +454,11 @@ class WilsonSimulation:
                                           )
 
             # Register results and max
+            term_eval_results[ocmpi] = term_eval_result
             rsp_results[ocmpi] = rsp_result
             rsp_maxes[ocmpi] = np.amax(np.abs(rsp_result.amplitude))
 
-        return rsp_results, rsp_maxes
+        return term_eval_results, rsp_results, rsp_maxes
 
 
     def __get_integrated_results(self):
