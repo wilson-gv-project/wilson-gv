@@ -2,7 +2,7 @@ from wilson_suite.wilson_experiment.experiment_abstractions import (make_gaussia
                                                                     ScanObject, SpecScan, VibExperiment)
 
 # A DOVE-like (not CW pulses) experiment not including [mu beta] or [mu^4] terms
-def dove_like_without_hr():
+def dove_like():
 
     pulse_ir_1 = make_gaussian_pulse(tc=100.0, cf=1000.0, dev=100.0, maxstr=1.0e-5,
                                      wv=(0.0, 0.0, 1.0), pol=(1.0, 0.0, 0.0), id=1)
