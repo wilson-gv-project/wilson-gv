@@ -179,6 +179,12 @@ class WilsonSimulation:
     that is not specified (or integrated detection) there would need to be an auto choice made (and registered) here.
     The grid is by convention taken to have an origin at zero.
 
+    lineshape_param: Float: Lineshape parameter (units: cm^-1) for Lorentzian line shapes during response
+    function evaluation. Default: 10.0 (somewhat broad lineshapes).
+
+    exclude_modes: Tuple of integers: Mode indices describing modes to exclude from response function evaluation.
+    Default: () (do not exclude any modes).
+
     integration_style: String: A choice describing which style of integration will be used. Keeping in mind that other
     development may generalize this, the current span of options that the integrator might recognize are
     "sum_freq" (default), which integrates over sum-frequency components w1, w1 + w2, ..., and "direct", which
@@ -216,6 +222,10 @@ class WilsonSimulation:
     w_resolution: int | float = 2.0
 
     lineshape_param: int | float = 10.0
+
+    exclude_modes: tuple[int, ...] = ()
+
+
 
     do_integration: bool = False
     do_parallel_integration: bool = False
@@ -442,7 +452,8 @@ class WilsonSimulation:
                                                         molsys_data=self.system_data,
                                                         states_choice=self.states_choice,
                                                         laser_pol=self.core.coll_pol_bank[ocmpi[3]],
-                                                        lineshape_param=self.lineshape_param
+                                                        lineshape_param=self.lineshape_param,
+                                                        exclude_modes=self.exclude_modes,
                                                        )
 
             # Evaluate on grid

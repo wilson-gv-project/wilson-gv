@@ -60,6 +60,7 @@ class SimulationCore:
         # Collective polarization bank
         # Not used further in this post-init but establishes a common indexing that can be used later
         coll_pol_bank = {}
+        coll_pol_bank_ctr = 0
 
         # For bookkeeping magnitude conditions encountered for each order and compounding pattern
         magn_enc_for_ord_comp = {}
@@ -94,7 +95,8 @@ class SimulationCore:
                         break
 
                 if not found_in_bank:
-                    coll_pol_bank[coll_magn_bank_ctr] = curr_pol
+                    coll_pol_bank[coll_pol_bank_ctr] = curr_pol
+                    coll_pol_bank_ctr += 1
 
                 # Initializing magnitude condition list for order and compounding pattern if not done before
                 if not (ocmp[0], ocmp[1]) in magn_enc_for_ord_comp:
